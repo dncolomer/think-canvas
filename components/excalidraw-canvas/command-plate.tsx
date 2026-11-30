@@ -13,9 +13,9 @@ export const ILE_CANVAS_COMMAND_BUTTON_CLASS =
 export const ILE_CANVAS_COMMAND_RAIL_CLASS =
   "pointer-events-auto relative flex min-h-9 w-full min-w-0 flex-row items-center justify-start gap-1.5 whitespace-nowrap rounded-none border border-white/45 bg-black px-1.5 py-2 text-left font-mono text-[11px] leading-tight text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] hover:border-white hover:bg-neutral-950 disabled:cursor-not-allowed disabled:border-neutral-800 disabled:bg-neutral-950 disabled:text-neutral-600 disabled:opacity-100 disabled:shadow-none disabled:hover:border-neutral-800 disabled:hover:bg-neutral-950 disabled:hover:text-neutral-600";
 
-/** Sidebar Commands tab: fill the row, then shrink type and marks with the tile. */
+/** Sidebar Commands tab: compact row. The topic still takes leftover rail height. */
 export const ILE_CANVAS_COMMAND_SIDEBAR_CLASS =
-  "pointer-events-auto relative flex h-full min-h-0 w-full flex-col min-w-0 items-center justify-center gap-0.5 overflow-hidden whitespace-normal rounded-none border border-white/35 bg-black px-0.5 py-0 pt-1.5 text-center font-mono text-[clamp(9px,14cqh,12px)] leading-tight text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:border-white hover:bg-neutral-950 disabled:cursor-not-allowed disabled:border-neutral-800 disabled:bg-neutral-950 disabled:text-neutral-600 disabled:opacity-100 disabled:shadow-none disabled:hover:border-neutral-800 disabled:hover:bg-neutral-950 disabled:hover:text-neutral-600 [container-type:size]";
+  "pointer-events-auto relative flex min-h-9 w-full min-w-0 flex-row items-center justify-start gap-1.5 overflow-hidden whitespace-nowrap rounded-none border border-white/35 bg-black px-1.5 py-1.5 text-left font-mono text-[11px] leading-tight text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:border-white hover:bg-neutral-950 disabled:cursor-not-allowed disabled:border-neutral-800 disabled:bg-neutral-950 disabled:text-neutral-600 disabled:opacity-100 disabled:shadow-none disabled:hover:border-neutral-800 disabled:hover:bg-neutral-950 disabled:hover:text-neutral-600";
 
 /** Commit stays inverted so it reads as the primary command. */
 export const ILE_CANVAS_COMMAND_SIDEBAR_COMMIT_CLASS =
@@ -25,8 +25,7 @@ export const ILE_CANVAS_COMMAND_SIDEBAR_COMMIT_CLASS =
 export const ILE_CANVAS_COMMAND_SIDEBAR_COMMIT_BAR_CLASS =
   "pointer-events-auto relative flex min-h-[3.25rem] w-full min-w-0 flex-row items-center justify-center gap-2 overflow-hidden whitespace-nowrap rounded-none border border-white bg-white px-2 py-2 text-center font-mono text-[12px] leading-tight text-neutral-950 shadow-[inset_0_1px_0_rgba(0,0,0,0.12)] hover:bg-neutral-200 disabled:cursor-not-allowed disabled:border-neutral-800 disabled:bg-neutral-950 disabled:text-neutral-600 disabled:opacity-100 disabled:shadow-none disabled:hover:border-neutral-800 disabled:hover:bg-neutral-950 disabled:hover:text-neutral-600";
 
-export const ILE_CANVAS_COMMAND_SIDEBAR_MARK_CLASS =
-  "h-[clamp(0.75rem,24cqh,1.15rem)] w-[clamp(0.75rem,24cqh,1.15rem)] shrink-0";
+export const ILE_CANVAS_COMMAND_SIDEBAR_MARK_CLASS = "h-3.5 w-3.5 shrink-0";
 
 export function ileWorkCanvasCommandIndex(
   id: string,

@@ -1,0 +1,54 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  FALLBACK_AESTHETIC_IMAGES,
+  SYSTEM_AESTHETIC_IMAGES,
+  aestheticImageForId,
+  nextAestheticImage,
+} from "@/lib/aesthetics";
+import { readRepo } from "../helpers/surface-source";
+
+const ROOT = join(__dirname, "../..");
+
+describe("ported MAGI aesthetic stills", () => {
+  it("ships every listed still under public/", () => {
+    expect(SYSTEM_AESTHETIC_IMAGES.length).toBeGreaterThan(20);
+    expect(FALLBACK_AESTHETIC_IMAGES.every((url) => SYSTEM_AESTHETIC_IMAGES.includes(url))).toBe(
+      true,
+    );
+    for (const url of SYSTEM_AESTHETIC_IMAGES) {
+      expect(url.startsWith("/aesthetics/")).toBe(true);
+      expect(existsSync(join(ROOT, "public", url.slice(1)))).toBe(true);
+    }
+  });
+
+  it("picks a stable still and cycles through the full set", () => {
+    const first = aestheticImageForId("think-canvas");
+    const again = aestheticImageForId("think-canvas");
+    expect(first).toBe(again);
+    expect(SYSTEM_AESTHETIC_IMAGES).toContain(first);
+    const stepped = new Set<string>();
+    let current = first;
+    for (let i = 0; i < SYSTEM_AESTHETIC_IMAGES.length; i += 1) {
+      current = nextAestheticImage(current);
+      stepped.add(current);
+    }
+    expect(stepped.size).toBe(SYSTEM_AESTHETIC_IMAGES.length);
+  });
+
+  it("puts the still in the rail and keeps command tiles compact", () => {
+    const app = readRepo("components/think-canvas-app.tsx");
+    expect(app).toContain("SessionTopicCard");
+    expect(app).toContain("onDictateActive={speech.onDictateActive}");
+    expect(app).toContain("getLiveTranscript={speech.getLiveTranscript}");
+    const guide = readRepo("components/session-view/session-guide-panel.tsx");
+    expect(guide).toContain("grid shrink-0 grid-cols-2");
+    expect(guide).not.toContain("auto-rows-fr");
+    expect(guide).toContain('command.id === "draw"');
+    const plates = readRepo("components/excalidraw-canvas/command-plate.tsx");
+    expect(plates).toContain("ILE_CANVAS_COMMAND_SIDEBAR_CLASS");
+    expect(plates).toContain("min-h-9");
+    expect(plates).toContain("flex-row");
+  });
+});

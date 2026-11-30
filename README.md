@@ -15,7 +15,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The board starts empty. Select marks on the canvas, then run a command from the left rail.
+Open [http://localhost:3000](http://localhost:3000). The board starts empty. The left rail shows MAGI aesthetic stills (click the still to cycle them) and compact command tiles. Select marks on the canvas, then run a command. Dictate asks for the microphone when you click it.
 
 ## API key
 

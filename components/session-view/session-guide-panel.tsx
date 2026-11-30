@@ -43,12 +43,15 @@ export function SessionGuidePanel({
   const canvasCommands = true;
   const [tab, setTab] = useState<GuideTab>("commands");
   const [cheatsheetOpen, setCheatsheetOpen] = useState(false);
+  const [dictating, setDictating] = useState(false);
   const bridge = useSessionCanvasCommands();
   const commandsOpen = tab === "commands";
   const text = SESSION_INSTRUCTIONS[guide] ?? SESSION_INSTRUCTIONS.verification;
-  const catalog = ileWorkCanvasCommandsFor(guide);
+  const catalog = ileWorkCanvasCommandsFor(guide).filter(
+    (command) => !(dictating && command.id === "draw"),
+  );
   return (
-    <div data-session-guide={guide} className="flex h-full min-h-0 flex-col overflow-hidden bg-black text-white">
+    <div data-session-guide={guide} className="flex flex-col overflow-hidden bg-black text-white">
       <div data-session-guide-tabs className="flex shrink-0 border-b border-white/30 bg-black">
         <div
           role="tablist"
@@ -81,11 +84,11 @@ export function SessionGuidePanel({
         </div>
       </div>
       {commandsOpen ? (
-        <div data-session-commands className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div data-session-commands className="relative flex flex-col overflow-hidden">
           {inertCommands ? (
             <div data-session-commands-inert="" className="absolute inset-0 z-10" aria-hidden />
           ) : null}
-          <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-2 gap-0.5 px-1.5 pt-0.5">
+          <div className="grid shrink-0 grid-cols-2 gap-0.5 px-1.5 pt-0.5">
             {catalog.map((command) => {
               const needsSelection = ileWorkCanvasCommandNeedsSelection(command.id);
               const ready =
@@ -121,7 +124,10 @@ export function SessionGuidePanel({
               onLiveText={(text) => bridge?.dictate?.write(text, false)}
               onCommit={(text) => bridge?.dictate?.write(text, true)}
               onRun={(text) => bridge?.dictate?.run(text)}
-              onActiveChange={bridge?.dictate?.onActive}
+              onActiveChange={(active) => {
+                setDictating(active);
+                bridge?.dictate?.onActive?.(active);
+              }}
             />
             <IleCanvasPointerButton
               plate
@@ -133,7 +139,7 @@ export function SessionGuidePanel({
               }}
             />
           </div>
-          <div className="flex shrink-0 flex-col gap-1 px-1.5 pt-1">
+          <div className="flex shrink-0 flex-col gap-1 px-1.5 pb-2 pt-1">
             <AutoLayoutToggle
               enabled={Boolean(bridge?.autoLayout?.enabled)}
               disabled={!inertCommands && !bridge?.autoLayout}
@@ -145,8 +151,8 @@ export function SessionGuidePanel({
           </div>
         </div>
       ) : (
-        <div data-session-instructions className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+        <div data-session-instructions className="flex max-h-56 flex-col overflow-hidden">
+          <div className="overflow-y-auto px-3 py-3">
             {text.split("\n\n").map((paragraph) => (
               <p key={paragraph.slice(0, 24)} className="mb-3 font-mono text-[12px] leading-snug text-white/85 last:mb-0">
                 {paragraph}

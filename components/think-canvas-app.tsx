@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { WorkCanvas } from "@/components/ExcalidrawCanvas";
 import { SessionCommandBridgeProvider } from "@/components/session-view/session-command-bridge";
 import { SessionGuidePanel } from "@/components/session-view/session-guide-panel";
+import { SessionTopicCard } from "@/components/session-view/session-topic-card";
 import { ThinkCanvasSettings } from "@/components/think-canvas-settings";
 import {
   CANVAS_CHAT_PATH,
@@ -11,6 +12,7 @@ import {
   thinkCanvasChatHeaders,
 } from "@/lib/ai/local-settings";
 import { errorMessageFromBody } from "@/lib/api-error-envelope";
+import { useThinkCanvasSpeech } from "@/lib/think-canvas-speech";
 import {
   emptyIleWorkCanvasScene,
   ileWorkCanvasAskFromSessionChat,
@@ -22,6 +24,7 @@ import {
 export function ThinkCanvasApp() {
   const [scene, setScene] = useState<IleWorkCanvasScene>(() => emptyIleWorkCanvasScene());
   const [busy, setBusy] = useState(false);
+  const speech = useThinkCanvasSpeech();
 
   const onAskSelected = useCallback(
     async (input: {
@@ -66,19 +69,16 @@ export function ThinkCanvasApp() {
       >
         <aside
           data-think-canvas-rail
-          className="flex w-64 shrink-0 flex-col border-r border-white/20 bg-black"
+          data-session-sidebar
+          className="flex w-64 shrink-0 flex-col overflow-hidden border-r border-white/20 bg-black pb-12"
         >
-          <div className="shrink-0 border-b border-white/20 px-3 py-3">
-            <h1 className="font-mono text-[12px] font-semibold uppercase tracking-[0.16em]">
-              Think Canvas
-            </h1>
-            <p className="mt-1 font-mono text-[10px] leading-snug text-white/55">
-              Empty board. Select marks, then Simplify, Subdivide, Concepts, Do/run, or
-              Refactor.
-            </p>
-          </div>
+          <SessionTopicCard
+            id="think-canvas"
+            title="Think Canvas"
+            subtitle="Select marks, then Simplify, Subdivide, Concepts, Do/run, or Refactor."
+          />
           <ThinkCanvasSettings />
-          <div className="min-h-0 flex-1">
+          <div className="shrink-0">
             <SessionGuidePanel guide="verification" />
           </div>
         </aside>
@@ -91,7 +91,9 @@ export function ThinkCanvasApp() {
             onCanvasPowActions={() => {}}
             heliosBusy={busy}
             sessionMarkMode="verification"
-            dictateTranscript=""
+            dictateTranscript={speech.transcript}
+            getLiveTranscript={speech.getLiveTranscript}
+            onDictateActive={speech.onDictateActive}
           />
         </main>
       </div>
