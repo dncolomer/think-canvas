@@ -12,17 +12,15 @@ import {
   ILE_CANVAS_COMMAND_STRIPE_MARK_CLASS,
 } from "@/components/excalidraw-canvas/command-plate";
 import {
-  CANVAS_CHAT_PATH,
   readThinkCanvasLocalSettings,
   readThinkCanvasRailCollapsed,
-  thinkCanvasChatHeaders,
   writeThinkCanvasRailCollapsed,
 } from "@/lib/ai/local-settings";
-import { errorMessageFromBody } from "@/lib/api-error-envelope";
+import { requestCanvasChat } from "@/lib/canvas-chat-client";
+import { thinkCanvasDirectoryHref } from "@/lib/think-canvas-boards";
 import { useThinkCanvasSpeech } from "@/lib/think-canvas-speech";
 import {
   emptyIleWorkCanvasScene,
-  ileWorkCanvasAskFromSessionChat,
   type IleWorkCanvasAskKind,
   type IleWorkCanvasElement,
   type IleWorkCanvasScene,
@@ -63,23 +61,12 @@ export function ThinkCanvasApp() {
       setBusy(true);
       try {
         const settings = readThinkCanvasLocalSettings();
-        const response = await fetch(CANVAS_CHAT_PATH, {
-          method: "POST",
-          headers: thinkCanvasChatHeaders(settings),
-          body: JSON.stringify({
-            thought: input.prompt,
-            canvasAskKind: input.kind ?? "ask",
-            workCanvasScene: input.scene,
-            selectedElements: input.selectedElements,
-          }),
-        });
-        const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-        return ileWorkCanvasAskFromSessionChat({
-          ok: response.ok,
-          message: data.message,
-          canvasElements: data.canvasElements,
-          raw: data.raw,
-          errorMessage: errorMessageFromBody(data, "Canvas chat failed"),
+        return await requestCanvasChat({
+          prompt: input.prompt,
+          selectedElements: input.selectedElements,
+          scene: input.scene,
+          kind: input.kind,
+          settings,
         });
       } finally {
         setBusy(false);
@@ -180,6 +167,23 @@ export function ThinkCanvasApp() {
             />
             {railCollapsed ? null : <span>Minimize</span>}
           </button>
+          <a
+            href={thinkCanvasDirectoryHref()}
+            data-think-canvas-boards-link
+            aria-label="Boards directory"
+            title="Boards"
+            className={
+              railCollapsed
+                ? ILE_CANVAS_COMMAND_STRIPE_CLASS
+                : "flex w-full shrink-0 items-center gap-2 border-b border-white/20 px-3 py-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white/80 hover:text-white"
+            }
+          >
+            <CommandMark
+              id="boards"
+              className={railCollapsed ? ILE_CANVAS_COMMAND_STRIPE_MARK_CLASS : "h-3.5 w-3.5 shrink-0"}
+            />
+            {railCollapsed ? null : <span>Boards</span>}
+          </a>
           {railCollapsed ? (
             <SessionGuidePanel guide="verification" collapsed dictateListening={speech.listening} />
           ) : (

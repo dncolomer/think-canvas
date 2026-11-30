@@ -1,5 +1,5 @@
-import { ThinkCanvasApp } from "@/components/think-canvas-app";
+import { ThinkCanvasDirectory } from "@/components/think-canvas-directory";
 
 export default function HomePage() {
-  return <ThinkCanvasApp />;
+  return <ThinkCanvasDirectory />;
 }

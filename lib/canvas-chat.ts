@@ -9,6 +9,7 @@ import {
   ileWorkCanvasXaiFetchTimeout,
   ileWorkCanvasXaiMaxTokens,
   ileWorkCanvasXaiModel,
+  ileWorkCanvasXaiNeedsBoardContext,
   type IleWorkCanvasAskKind,
   type IleWorkCanvasScene,
 } from "@/lib/work-canvas/work-canvas";
@@ -52,7 +53,7 @@ export async function handleCanvasChat(req: Request): Promise<Response> {
         selectedElements,
         scene: workCanvasScene,
       }),
-      ileWorkCanvasNeedsListing(canvasAskKind)
+      ileWorkCanvasXaiNeedsBoardContext(canvasAskKind)
         ? ileWorkCanvasTurnContextMessage(workCanvasScene, { kind: canvasAskKind })
         : "",
     ]
@@ -94,8 +95,6 @@ export async function handleCanvasChat(req: Request): Promise<Response> {
   }
 }
 
-function ileWorkCanvasNeedsListing(kind: string): boolean {
-  return !kind || kind === "ask" || kind === "draw";
-}
+
 
 

@@ -6,20 +6,20 @@
 // not from lib/xai-client.ts, which pulls in server-only context.
 // ============================================
 
-export const DEFAULT_MODEL = "grok-4.5";
+export const DEFAULT_MODEL = "grok-4.7";
 
 /** Open-ended canvas questions (ask / answer / draw). */
 export const CANVAS_ASK_MODEL = "grok-4.7";
 
-/** Structured canvas commands (concepts, define, simplify, …). No reasoning loop. */
-export const CANVAS_COMMAND_MODEL = "grok-4.20-0309-non-reasoning";
+/** Structured canvas commands (concepts, define, simplify, …). */
+export const CANVAS_COMMAND_MODEL = "grok-4.7";
 
 /** Grok Imagine stills for org sidebar style. */
 export const IMAGINE_IMAGE_MODEL = "grok-imagine-image-2.0";
 
 /**
- * Grok 4.5 reasoning depth. API default is "high" (slow); we default to "low"
- * for interactive latency. Reasoning cannot be fully disabled on grok-4.5.
+ * Grok 4.7 reasoning depth. API default is "high" (slow); we default to "low"
+ * for interactive latency. Reasoning cannot be fully disabled on grok-4.7.
  * @see https://docs.x.ai/developers/model-capabilities/text/reasoning
  */
 export type ReasoningEffort = "low" | "medium" | "high";
@@ -43,7 +43,7 @@ export interface ModelOption {
 }
 
 export const AVAILABLE_MODELS: readonly ModelOption[] = [
-  { id: "grok-4.5", label: "Grok 4.5", description: "Newest xAI flagship model" },
+  { id: "grok-4.7", label: "Grok 4.7", description: "Newest xAI flagship model" },
 ] as const;
 
 export type ModelId = (typeof AVAILABLE_MODELS)[number]["id"] | string;

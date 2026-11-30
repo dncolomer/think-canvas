@@ -1,4 +1,6 @@
-export const CANVAS_CHAT_PATH = "/api/canvas-chat";
+import { withPublicBase } from "@/lib/public-path";
+
+export const CANVAS_CHAT_PATH = withPublicBase("/api/canvas-chat");
 
 export const THINK_CANVAS_API_KEY_STORAGE = "think-canvas.apiKey";
 export const THINK_CANVAS_BASE_URL_STORAGE = "think-canvas.baseUrl";

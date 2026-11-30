@@ -15,9 +15,17 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The board starts empty. The left rail shows MAGI aesthetic stills (click the still to cycle them) and compact command tiles. **Minimize** collapses the rail to an icon stripe. Select marks on the canvas, then run a command. Dictate asks for the microphone when you click it.
+Open [http://localhost:3000](http://localhost:3000) for the board directory, or [http://localhost:3000/board/](http://localhost:3000/board/) for a blank canvas. An old bookmark that still has `#tc1…` on `/` is sent to `/board/`. The left rail shows MAGI aesthetic stills (click the still to cycle them) and compact command tiles. **Minimize** collapses the rail to an icon stripe. Select marks on the canvas, then run a command. Dictate asks for the microphone when you click it.
 
 The board is written into the page URL (`#tc1…`) as you draw, so you can bookmark the tab or copy the address bar to share a snapshot. API keys stay in the browser and never go into the URL. Very large boards, especially ones with pasted images, may omit images or fail to fit.
+
+## GitHub Pages
+
+The live directory is [https://dncolomer.github.io/think-canvas/](https://dncolomer.github.io/think-canvas/). Each saved board is a link to `/board/#tc1…`. Anyone can open a board and keep drawing; the next snapshot stays in that tab’s address bar.
+
+To add a board after a session, paste the `#tc1…` hash into a new entry at the top of `lib/think-canvas-boards.ts` (or ask the agent). Do not put API keys in that file.
+
+GitHub Pages is a static export, so there is no `/api/canvas-chat` there. Paste an xAI key in **Settings** on the Pages site if you want AI commands. The xAI API may block browser CORS; local `npm run dev` still proxies chat through the Next server.
 
 ## API key
 

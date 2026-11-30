@@ -6,6 +6,7 @@ import {
   aestheticImageForId,
   nextAestheticImage,
 } from "@/lib/aesthetics";
+import { withPublicBase } from "@/lib/public-path";
 
 /**
  * MAGI topic still. Fills leftover rail height so command tiles stay compact.
@@ -34,7 +35,7 @@ export function SessionTopicCard({
       <span
         aria-hidden
         className="absolute inset-0 bg-cover bg-center"
-        style={{ backgroundImage: `url(${still})` }}
+        style={{ backgroundImage: `url(${withPublicBase(still)})` }}
       />
       <span
         aria-hidden

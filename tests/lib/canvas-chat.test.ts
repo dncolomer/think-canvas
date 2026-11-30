@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { POST } from "@/app/api/canvas-chat/route";
 import { handleCanvasChat } from "@/lib/canvas-chat";
 import { setChatForTests } from "@/lib/ai/chat";
 
@@ -11,7 +10,7 @@ afterEach(() => {
 
 describe("canvas-chat route", () => {
   it("returns a non-success JSON body when no key is configured", async () => {
-    const response = await POST(
+    const response = await handleCanvasChat(
       new Request("http://localhost/api/canvas-chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
