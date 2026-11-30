@@ -36,6 +36,7 @@ export function SessionGuidePanel({
   remainingSeconds: _remainingSeconds = 0,
   inertCommands = false,
   collapsed = false,
+  dictateListening = false,
 }: {
   guide: SessionGuideId;
   remainingSeconds?: number;
@@ -43,17 +44,16 @@ export function SessionGuidePanel({
   inertCommands?: boolean;
   /** Icon-only command stripe. */
   collapsed?: boolean;
+  dictateListening?: boolean;
 }) {
   const canvasCommands = true;
   const [tab, setTab] = useState<GuideTab>("commands");
   const [cheatsheetOpen, setCheatsheetOpen] = useState(false);
-  const [dictating, setDictating] = useState(false);
+  const dictating = dictateListening;
   const bridge = useSessionCanvasCommands();
   const commandsOpen = tab === "commands";
   const text = SESSION_INSTRUCTIONS[guide] ?? SESSION_INSTRUCTIONS.verification;
-  const catalog = ileWorkCanvasCommandsFor(guide).filter(
-    (command) => !(dictating && command.id === "draw"),
-  );
+  const catalog = ileWorkCanvasCommandsFor(guide);
   const commandTiles = (
     <div
       className={
@@ -66,7 +66,10 @@ export function SessionGuidePanel({
         const needsSelection = ileWorkCanvasCommandNeedsSelection(command.id);
         const ready =
           inertCommands ||
-          (Boolean(bridge) && (!needsSelection || bridge?.selectionActive));
+          (Boolean(bridge) &&
+            (!needsSelection ||
+              bridge?.selectionActive ||
+              (command.id === "draw" && dictating)));
         return (
           <button
             key={command.id}
@@ -93,13 +96,13 @@ export function SessionGuidePanel({
       <IleCanvasDictateButton
         plate={!collapsed}
         iconOnly={collapsed}
+        listening={dictateListening}
         transcript={bridge?.dictate?.transcript ?? ""}
         getLiveTranscript={bridge?.dictate?.getLiveTranscript}
         onLiveText={(text) => bridge?.dictate?.write(text, false)}
         onCommit={(text) => bridge?.dictate?.write(text, true)}
         onRun={(text) => bridge?.dictate?.run(text)}
         onActiveChange={(active) => {
-          setDictating(active);
           bridge?.dictate?.onActive?.(active);
         }}
       />

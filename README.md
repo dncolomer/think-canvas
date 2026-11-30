@@ -17,7 +17,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). The board starts empty. The left rail shows MAGI aesthetic stills (click the still to cycle them) and compact command tiles. **Minimize** collapses the rail to an icon stripe. Select marks on the canvas, then run a command. Dictate asks for the microphone when you click it.
 
-The board is written into the page URL (`#tc1…`) as you draw, so you can bookmark the tab or use **Copy link** in the rail to share a snapshot. API keys stay in the browser and never go into the URL. Very large boards, especially ones with pasted images, may omit images or fail to fit.
+The board is written into the page URL (`#tc1…`) as you draw, so you can bookmark the tab or copy the address bar to share a snapshot. API keys stay in the browser and never go into the URL. Very large boards, especially ones with pasted images, may omit images or fail to fit.
 
 ## API key
 

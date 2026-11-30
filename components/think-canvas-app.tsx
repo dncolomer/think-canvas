@@ -31,53 +31,26 @@ import {
   encodeThinkCanvasHash,
   readThinkCanvasHashFromLocation,
   replaceThinkCanvasLocationHash,
-  type ThinkCanvasUrlKind,
 } from "@/lib/work-canvas/work-canvas-url";
 
 const HASH_WRITE_MS = 400;
-
-async function copyTextToClipboard(text: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return;
-  } catch {
-    /* execCommand fallback for locked-down clipboard */
-  }
-  const input = document.createElement("textarea");
-  input.value = text;
-  input.setAttribute("readonly", "");
-  input.style.position = "fixed";
-  input.style.top = "0";
-  input.style.left = "-9999px";
-  document.body.appendChild(input);
-  input.select();
-  input.setSelectionRange(0, text.length);
-  const ok = document.execCommand("copy");
-  input.remove();
-  if (!ok) throw new Error("copy failed");
-}
 
 export function ThinkCanvasApp() {
   const [scene, setScene] = useState<IleWorkCanvasScene>(() => emptyIleWorkCanvasScene());
   const [boardReady, setBoardReady] = useState(false);
   const [boardEpoch, setBoardEpoch] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [shareKind, setShareKind] = useState<ThinkCanvasUrlKind>("empty");
-  const [copyState, setCopyState] = useState<"idle" | "copied" | "too-large" | "failed">("idle");
   const [railCollapsed, setRailCollapsed] = useState(false);
   const speech = useThinkCanvasSpeech();
   const sceneRef = useRef(scene);
   sceneRef.current = scene;
   const lastWrittenHashRef = useRef<string | null>(null);
   const hashTimerRef = useRef<number | null>(null);
-  const copyResetRef = useRef<number | null>(null);
 
   const syncHash = useCallback(async (nextScene: IleWorkCanvasScene) => {
     const encoded = await encodeThinkCanvasHash(nextScene);
     lastWrittenHashRef.current = encoded.hash;
     replaceThinkCanvasLocationHash(encoded.hash);
-    setShareKind(encoded.kind);
-    return encoded;
   }, []);
 
   const onAskSelected = useCallback(
@@ -173,38 +146,6 @@ export function ThinkCanvasApp() {
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
-  const copyBoardLink = useCallback(async () => {
-    if (hashTimerRef.current) {
-      window.clearTimeout(hashTimerRef.current);
-      hashTimerRef.current = null;
-    }
-    const encoded = await syncHash(sceneRef.current);
-    if (encoded.kind === "too-large") {
-      setCopyState("too-large");
-      return;
-    }
-    try {
-      await copyTextToClipboard(window.location.href);
-      setCopyState("copied");
-    } catch {
-      setCopyState("failed");
-    }
-    if (copyResetRef.current) window.clearTimeout(copyResetRef.current);
-    copyResetRef.current = window.setTimeout(() => {
-      copyResetRef.current = null;
-      setCopyState("idle");
-    }, 2000);
-  }, [syncHash]);
-
-  const copyLabel =
-    copyState === "copied"
-      ? "Copied"
-      : copyState === "too-large"
-        ? "Too large for a URL"
-        : copyState === "failed"
-          ? "Copy failed"
-          : "Copy link";
-
   return (
     <SessionCommandBridgeProvider>
       <div
@@ -240,7 +181,7 @@ export function ThinkCanvasApp() {
             {railCollapsed ? null : <span>Minimize</span>}
           </button>
           {railCollapsed ? (
-            <SessionGuidePanel guide="verification" collapsed />
+            <SessionGuidePanel guide="verification" collapsed dictateListening={speech.listening} />
           ) : (
             <>
               <SessionTopicCard
@@ -249,28 +190,8 @@ export function ThinkCanvasApp() {
                 subtitle="Select marks, then Simplify, Subdivide, Concepts, Do/run, or Refactor."
               />
               <ThinkCanvasSettings />
-              <div className="shrink-0 border-b border-white/20 px-3 py-2">
-                <button
-                  type="button"
-                  data-think-canvas-copy-link
-                  data-think-canvas-share-kind={shareKind}
-                  onClick={() => {
-                    void copyBoardLink();
-                  }}
-                  className="w-full border border-white/30 px-2 py-1.5 text-left font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white/80 hover:border-white hover:text-white"
-                >
-                  {copyLabel}
-                </button>
-                <p className="mt-2 font-mono text-[10px] leading-snug text-white/50">
-                  {shareKind === "omitted-files"
-                    ? "Link stored the marks. Pasted images were left out of the URL."
-                    : shareKind === "too-large"
-                      ? "This board is too large to store in the URL."
-                      : "The board is stored in the page URL. Bookmark this tab or copy the link to share it."}
-                </p>
-              </div>
               <div className="shrink-0">
-                <SessionGuidePanel guide="verification" />
+                <SessionGuidePanel guide="verification" dictateListening={speech.listening} />
               </div>
             </>
           )}
@@ -286,6 +207,7 @@ export function ThinkCanvasApp() {
               heliosBusy={busy}
               sessionMarkMode="verification"
               dictateTranscript={speech.transcript}
+              dictateListening={speech.listening}
               getLiveTranscript={speech.getLiveTranscript}
               onDictateActive={speech.onDictateActive}
             />

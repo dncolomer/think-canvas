@@ -75,6 +75,8 @@ export function useWorkCanvasCommands(input: {
   setAutoLayoutEnabled: Dispatch<SetStateAction<boolean>>;
   setAskInFlight: Dispatch<SetStateAction<number>>;
   askInFlightRef: MutableRefObject<number>;
+  getLiveTranscript?: () => string;
+  onDictateActive?: (active: boolean) => void;
 }) {
   const {
     apiRef,
@@ -93,6 +95,8 @@ export function useWorkCanvasCommands(input: {
     setAutoLayoutEnabled,
     setAskInFlight,
     askInFlightRef,
+    getLiveTranscript,
+    onDictateActive,
   } = input;
   const handleQuickActionRef = useRef<
     (id: IleWorkCanvasCommandId, selected?: IleWorkCanvasElement[]) => void
@@ -103,6 +107,11 @@ export function useWorkCanvasCommands(input: {
   const dictateElementIdRef = useRef<string | null>(null);
   const emitCanvasPowRef = useRef(emitCanvasPow);
   emitCanvasPowRef.current = emitCanvasPow;
+  const getLiveTranscriptRef = useRef(getLiveTranscript);
+  getLiveTranscriptRef.current = getLiveTranscript;
+  const onDictateActiveRef = useRef(onDictateActive);
+  onDictateActiveRef.current = onDictateActive;
+  const commitLiveDictateRef = useRef<() => IleWorkCanvasElement[]>(() => []);
 
   const selectedCanvasElements = useCallback((): IleWorkCanvasElement[] => {
     const api = apiRef.current;
@@ -247,9 +256,13 @@ export function useWorkCanvasCommands(input: {
   const handleQuickAction = useCallback(
     (action: IleWorkCanvasCommandId, selectedOverride?: IleWorkCanvasElement[]) => {
       const api = apiRef.current;
-      const selected = selectedOverride?.length ? selectedOverride : selectedCanvasElements();
+      let selected = selectedOverride?.length ? selectedOverride : selectedCanvasElements();
       if (!api) {
         return;
+      }
+      if (action === "draw" && !selectedOverride?.length) {
+        const committed = commitLiveDictateRef.current();
+        if (committed.length) selected = committed;
       }
       if (ileWorkCanvasCommandNeedsSelection(action) && !selected.length) {
         return;
@@ -419,6 +432,13 @@ export function useWorkCanvasCommands(input: {
     },
     [apiRef, applyingRemoteRef, canvasPowCollectorRef],
   );
+  commitLiveDictateRef.current = () => {
+    if (!dictateElementIdRef.current) return [];
+    const text = (getLiveTranscriptRef.current?.() ?? "").trim();
+    const committed = writeDictatedText(text, true);
+    onDictateActiveRef.current?.(false);
+    return committed;
+  };
 
   const submitCommand = useCallback(() => {
     const draft = ileCanvasCommandDraft(commandText);

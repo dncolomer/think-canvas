@@ -13,6 +13,8 @@ describe("think-canvas dictate microphone", () => {
     const app = readRepo("components/think-canvas-app.tsx");
     expect(app).toContain("useThinkCanvasSpeech");
     expect(app).toContain("onDictateActive={speech.onDictateActive}");
+    expect(app).toContain("dictateListening={speech.listening}");
+    expect(speech).toContain("setListening(false)");
     const button = readRepo("components/session-view/work-canvas-dictate-button.tsx");
     expect(button).toContain("onActiveChange?.(true)");
     expect(button).toContain("onActiveChange?.(false)");

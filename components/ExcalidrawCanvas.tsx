@@ -137,6 +137,8 @@ export interface ExcalidrawCanvasProps {
    * onto the canvas as it arrives.
    */
   dictateTranscript?: string;
+  /** True while the microphone is live. Do/run uses this to stop dictate. */
+  dictateListening?: boolean;
   /** Live think-aloud text without re-rendering the board on every speech tick. */
   getLiveTranscript?: () => string;
   /**
@@ -187,6 +189,7 @@ export function ExcalidrawCanvas({
   heliosBusy = false,
   onLearnerWaitChange,
   dictateTranscript,
+  dictateListening = false,
   getLiveTranscript,
   onDictateActive,
   replaceScene = null,
@@ -627,6 +630,8 @@ export function ExcalidrawCanvas({
     setAutoLayoutEnabled,
     setAskInFlight,
     askInFlightRef,
+    getLiveTranscript,
+    onDictateActive,
   });
   const {
     selectedCanvasElements,
@@ -1074,6 +1079,7 @@ export function ExcalidrawCanvas({
             handleQuickAction={handleQuickAction}
             commandInputRef={commandInputRef}
             dictateTranscript={dictateTranscript}
+            dictateListening={dictateListening}
             getLiveTranscript={getLiveTranscript}
             viewModeEnabled={viewModeEnabled}
             writeDictatedText={writeDictatedText}

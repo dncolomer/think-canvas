@@ -49,7 +49,8 @@ describe("ported MAGI aesthetic stills", () => {
     expect(guide).toContain("ILE_CANVAS_COMMAND_STRIPE_CLASS");
     expect(guide).not.toContain("auto-rows-fr");
     expect(guide).not.toContain("AutoLayoutToggle");
-    expect(guide).toContain('command.id === "draw"');
+    expect(guide).toContain('command.id === "draw" && dictating');
+    expect(guide).not.toContain("!(dictating && command.id === \"draw\")");
     const plates = readRepo("components/excalidraw-canvas/command-plate.tsx");
     expect(plates).toContain("ILE_CANVAS_COMMAND_SIDEBAR_CLASS");
     expect(plates).toContain("ILE_CANVAS_COMMAND_STRIPE_CLASS");

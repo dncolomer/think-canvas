@@ -49,6 +49,7 @@ export function IleCanvasDictateButton({
   wide = false,
   plate = false,
   iconOnly = false,
+  listening,
 }: {
   transcript: string;
   getLiveTranscript?: () => string;
@@ -68,6 +69,8 @@ export function IleCanvasDictateButton({
   plate?: boolean;
   /** Collapsed rail: square icon, no label. */
   iconOnly?: boolean;
+  /** When the shared mic stops (Do/run, etc.), drop out of the recording UI. */
+  listening?: boolean;
 }) {
   const [dictating, setDictating] = useState(false);
   const captureRef = useRef<IleDictateCapture | null>(null);
@@ -85,6 +88,13 @@ export function IleCanvasDictateButton({
     captureRef.current = advanced.capture;
     onLiveTextRef.current(advanced.text);
   }, [transcript]);
+
+  useEffect(() => {
+    if (listening !== false) return;
+    if (!captureRef.current && !dictating) return;
+    captureRef.current = null;
+    setDictating(false);
+  }, [listening, dictating]);
 
   useEffect(() => {
     if (!dictating || !getLiveTranscript) return;

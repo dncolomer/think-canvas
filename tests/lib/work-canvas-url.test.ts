@@ -71,7 +71,7 @@ describe("think-canvas URL hash snapshots", () => {
     expect(app).toContain("encodeThinkCanvasHash");
     expect(app).toContain("readThinkCanvasHashFromLocation");
     expect(app).toContain("replaceThinkCanvasLocationHash");
-    expect(app).toContain("data-think-canvas-copy-link");
+    expect(app).not.toContain("data-think-canvas-copy-link");
     expect(app).toContain("hashchange");
   });
 });

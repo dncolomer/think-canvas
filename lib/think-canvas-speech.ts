@@ -60,6 +60,7 @@ function transcriptFromEvent(event: ThinkCanvasSpeechEvent): string {
  */
 export function useThinkCanvasSpeech() {
   const [transcript, setTranscript] = useState("");
+  const [listening, setListening] = useState(false);
   const liveRef = useRef("");
   const shouldListenRef = useRef(false);
   const streamRef = useRef<MediaStream | null>(null);
@@ -143,10 +144,12 @@ export function useThinkCanvasSpeech() {
   const onDictateActive = useCallback(
     (active: boolean) => {
       if (!active) {
+        setListening(false);
         stop();
         return;
       }
       shouldListenRef.current = true;
+      setListening(true);
       liveRef.current = "";
       setTranscript("");
       openMicrophone();
@@ -159,6 +162,7 @@ export function useThinkCanvasSpeech() {
 
   return {
     transcript,
+    listening,
     getLiveTranscript,
     onDictateActive,
   };

@@ -80,6 +80,7 @@ export function CanvasPromptBar({
   handleQuickAction,
   commandInputRef,
   dictateTranscript,
+  dictateListening = false,
   getLiveTranscript,
   viewModeEnabled,
   writeDictatedText,
@@ -104,6 +105,7 @@ export function CanvasPromptBar({
   handleQuickAction: (id: IleWorkCanvasCommandId, selected?: IleWorkCanvasElement[]) => void;
   commandInputRef: RefObject<HTMLInputElement | null>;
   dictateTranscript?: string;
+  dictateListening?: boolean;
   getLiveTranscript?: () => string;
   viewModeEnabled?: boolean;
   writeDictatedText: (text: string, commit: boolean) => IleWorkCanvasElement[];
@@ -357,7 +359,10 @@ export function CanvasPromptBar({
                 >
                   {commands.map((command) => {
                     const needsSelection = ileWorkCanvasCommandNeedsSelection(command.id);
-                    const blocked = needsSelection && !canvasSelectionActive;
+                    const blocked =
+                      needsSelection &&
+                      !canvasSelectionActive &&
+                      !(command.id === "draw" && dictateListening);
                     return (
                       <button
                         key={command.id}
@@ -419,6 +424,7 @@ export function CanvasPromptBar({
                   {dictateTranscript !== undefined && !viewModeEnabled ? (
                     <IleCanvasDictateButton
                       square={rail}
+                      listening={dictateListening}
                       transcript={dictateTranscript}
                       getLiveTranscript={getLiveTranscript}
                       onLiveText={(text) => writeDictatedText(text, false)}
