@@ -5,6 +5,8 @@ import {
   ILE_CANVAS_COMMAND_RAIL_CLASS,
   ILE_CANVAS_COMMAND_SIDEBAR_CLASS,
   ILE_CANVAS_COMMAND_SIDEBAR_MARK_CLASS,
+  ILE_CANVAS_COMMAND_STRIPE_CLASS,
+  ILE_CANVAS_COMMAND_STRIPE_MARK_CLASS,
 } from "@/components/excalidraw-canvas/command-plate";
 import {
   ILE_CANVAS_POINTER_LABEL,
@@ -17,19 +19,27 @@ export function IleCanvasPointerButton({
   onToggle,
   plate = false,
   square = false,
+  iconOnly = false,
 }: {
   active: boolean;
   disabled?: boolean;
   onToggle: () => void;
   plate?: boolean;
   square?: boolean;
+  iconOnly?: boolean;
 }) {
-  const markClass = plate ? ILE_CANVAS_COMMAND_SIDEBAR_MARK_CLASS : "h-3.5 w-3.5";
-  const className = plate
-    ? `${ILE_CANVAS_COMMAND_SIDEBAR_CLASS} aria-pressed:bg-white aria-pressed:text-neutral-950`
-    : square
-      ? ILE_CANVAS_COMMAND_RAIL_CLASS
-      : `${ILE_CANVAS_COMMAND_RAIL_CLASS} min-w-0 flex-1`;
+  const markClass = iconOnly
+    ? ILE_CANVAS_COMMAND_STRIPE_MARK_CLASS
+    : plate
+      ? ILE_CANVAS_COMMAND_SIDEBAR_MARK_CLASS
+      : "h-3.5 w-3.5";
+  const className = iconOnly
+    ? `${ILE_CANVAS_COMMAND_STRIPE_CLASS} aria-pressed:bg-white aria-pressed:text-neutral-950`
+    : plate
+      ? `${ILE_CANVAS_COMMAND_SIDEBAR_CLASS} aria-pressed:bg-white aria-pressed:text-neutral-950`
+      : square
+        ? ILE_CANVAS_COMMAND_RAIL_CLASS
+        : `${ILE_CANVAS_COMMAND_RAIL_CLASS} min-w-0 flex-1`;
   return (
     <button
       type="button"
@@ -43,7 +53,7 @@ export function IleCanvasPointerButton({
       className={className}
     >
       <CommandMark id="pointer" label={ILE_CANVAS_POINTER_LABEL} className={markClass} />
-      <span className="min-w-0 truncate">{ILE_CANVAS_POINTER_LABEL}</span>
+      {iconOnly ? null : <span className="min-w-0 truncate">{ILE_CANVAS_POINTER_LABEL}</span>}
     </button>
   );
 }

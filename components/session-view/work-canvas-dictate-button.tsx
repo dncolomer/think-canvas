@@ -15,6 +15,8 @@ import {
   CommandMark,
   ILE_CANVAS_COMMAND_SIDEBAR_CLASS,
   ILE_CANVAS_COMMAND_SIDEBAR_MARK_CLASS,
+  ILE_CANVAS_COMMAND_STRIPE_CLASS,
+  ILE_CANVAS_COMMAND_STRIPE_MARK_CLASS,
 } from "@/components/excalidraw-canvas/command-plate";
 
 function dictateButtonClass(
@@ -22,8 +24,10 @@ function dictateButtonClass(
   square: boolean,
   wide: boolean,
   plate: boolean,
+  iconOnly: boolean,
 ) {
   const pressed = kind === "idle" ? " aria-pressed:bg-white aria-pressed:text-neutral-950" : "";
+  if (iconOnly) return `${ILE_CANVAS_COMMAND_STRIPE_CLASS}${pressed}`;
   if (plate) return `${ILE_CANVAS_COMMAND_SIDEBAR_CLASS}${pressed}`;
   if (square) {
     return `pointer-events-auto flex min-h-9 w-full min-w-0 items-center justify-start gap-1.5 whitespace-nowrap rounded-none border border-white bg-neutral-950 px-1.5 py-2 text-left font-mono text-[11px] font-semibold text-white hover:bg-neutral-800${pressed}`;
@@ -44,6 +48,7 @@ export function IleCanvasDictateButton({
   square = false,
   wide = false,
   plate = false,
+  iconOnly = false,
 }: {
   transcript: string;
   getLiveTranscript?: () => string;
@@ -61,6 +66,8 @@ export function IleCanvasDictateButton({
   wide?: boolean;
   /** Commands grid tile. */
   plate?: boolean;
+  /** Collapsed rail: square icon, no label. */
+  iconOnly?: boolean;
 }) {
   const [dictating, setDictating] = useState(false);
   const captureRef = useRef<IleDictateCapture | null>(null);
@@ -117,43 +124,64 @@ export function IleCanvasDictateButton({
     else onCommit(text);
   };
 
-  const markClass = plate ? ILE_CANVAS_COMMAND_SIDEBAR_MARK_CLASS : "h-3.5 w-3.5";
+  const markClass = iconOnly
+    ? ILE_CANVAS_COMMAND_STRIPE_MARK_CLASS
+    : plate
+      ? ILE_CANVAS_COMMAND_SIDEBAR_MARK_CLASS
+      : "h-3.5 w-3.5";
+  const showLabel = !iconOnly;
   return (
     <div
       data-ile-canvas-dictate
       data-session-command="dictate"
-      className={`flex h-full min-h-0 w-full min-w-0${dictating ? " col-span-2" : ""}`}
+      className={
+        iconOnly
+          ? `flex w-10 shrink-0 flex-col${dictating ? " gap-0.5" : ""}`
+          : `flex h-full min-h-0 w-full min-w-0${dictating ? " col-span-2" : ""}`
+      }
     >
       {dictating ? (
-        <div className="grid h-full min-h-0 w-full min-w-0 grid-cols-2 gap-0.5">
+        <div
+          className={
+            iconOnly
+              ? "flex w-10 flex-col gap-0.5"
+              : "grid h-full min-h-0 w-full min-w-0 grid-cols-2 gap-0.5"
+          }
+        >
         <button
           type="button"
           data-ile-canvas-dictate-stop
           aria-pressed="true"
           aria-label={ILE_CANVAS_DICTATE_STOP_LABEL}
+          title={ILE_CANVAS_DICTATE_STOP_LABEL}
           onClick={finish}
-          className={dictateButtonClass("stop", square, wide, plate)}
+          className={dictateButtonClass("stop", square, wide, plate, iconOnly)}
         >
           <CommandMark id="dictate" label={ILE_CANVAS_DICTATE_LABEL} className={markClass} />
-          {plate ? (
-            <span className="min-w-0 truncate">{ILE_CANVAS_DICTATE_STOP_LABEL}</span>
-          ) : (
-            ILE_CANVAS_DICTATE_STOP_LABEL
-          )}
+          {showLabel ? (
+            plate ? (
+              <span className="min-w-0 truncate">{ILE_CANVAS_DICTATE_STOP_LABEL}</span>
+            ) : (
+              ILE_CANVAS_DICTATE_STOP_LABEL
+            )
+          ) : null}
         </button>
         <button
           type="button"
           data-ile-canvas-dictate-run
           aria-label={ILE_CANVAS_DICTATE_RUN_LABEL}
+          title={ILE_CANVAS_DICTATE_RUN_LABEL}
           onClick={finishAndRun}
-          className={dictateButtonClass("run", square, wide, plate)}
+          className={dictateButtonClass("run", square, wide, plate, iconOnly)}
         >
           <CommandMark id="draw" label={ILE_CANVAS_DICTATE_RUN_LABEL} className={markClass} />
-          {plate ? (
-            <span className="min-w-0 truncate">{ILE_CANVAS_DICTATE_RUN_LABEL}</span>
-          ) : (
-            ILE_CANVAS_DICTATE_RUN_LABEL
-          )}
+          {showLabel ? (
+            plate ? (
+              <span className="min-w-0 truncate">{ILE_CANVAS_DICTATE_RUN_LABEL}</span>
+            ) : (
+              ILE_CANVAS_DICTATE_RUN_LABEL
+            )
+          ) : null}
         </button>
         </div>
       ) : (
@@ -161,20 +189,23 @@ export function IleCanvasDictateButton({
           type="button"
           aria-pressed="false"
           aria-label={ILE_CANVAS_DICTATE_LABEL}
+          title={ILE_CANVAS_DICTATE_LABEL}
           onClick={() => {
             captureRef.current = startIleDictateCapture(transcript);
             setDictating(true);
             onActiveChange?.(true);
             onLiveText("");
           }}
-          className={dictateButtonClass("idle", square, wide, plate)}
+          className={dictateButtonClass("idle", square, wide, plate, iconOnly)}
         >
           <CommandMark id="dictate" label={ILE_CANVAS_DICTATE_LABEL} className={markClass} />
-          {plate ? (
-            <span className="min-w-0 truncate">{ILE_CANVAS_DICTATE_LABEL}</span>
-          ) : (
-            ILE_CANVAS_DICTATE_LABEL
-          )}
+          {showLabel ? (
+            plate ? (
+              <span className="min-w-0 truncate">{ILE_CANVAS_DICTATE_LABEL}</span>
+            ) : (
+              ILE_CANVAS_DICTATE_LABEL
+            )
+          ) : null}
         </button>
       )}
     </div>

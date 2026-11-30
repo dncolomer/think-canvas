@@ -2,9 +2,6 @@
 
 import { CommandMark } from "@/components/excalidraw-canvas/command-plate";
 import {
-  ILE_WORK_CANVAS_AUTO_LAYOUT_LABEL,
-  ILE_WORK_CANVAS_AUTO_LAYOUT_SHORTCUT,
-  ILE_WORK_CANVAS_AUTO_LAYOUT_TOOLTIP,
   ILE_WORK_CANVAS_CHEATSHEET_LABEL,
   ILE_WORK_CANVAS_SHORTCUT_MOD_HINT,
   ileWorkCanvasCommandShortcutAltLabel,
@@ -106,28 +103,6 @@ export function SessionCommandCheatsheet({
               </div>
               <p className="mt-1 font-mono text-[11px] leading-snug text-white/70">
                 Toggle. {ILE_CANVAS_POINTER_TOOLTIP}
-              </p>
-            </div>
-          </li>
-          <li
-            data-session-command-cheatsheet-row="auto-layout"
-            className="flex items-start gap-2 border border-white/20 px-2 py-2"
-          >
-            <CommandMark id="auto-layout" label={ILE_WORK_CANVAS_AUTO_LAYOUT_LABEL} className="mt-0.5 h-4 w-4 shrink-0" />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="font-mono text-[12px] font-semibold">{ILE_WORK_CANVAS_AUTO_LAYOUT_LABEL}</span>
-                <span className="flex shrink-0 items-baseline gap-1.5 font-mono text-[10px] text-white/55">
-                  <kbd data-shortcut-apple="l">
-                    {ileWorkCanvasCommandShortcutAppleLabel(ILE_WORK_CANVAS_AUTO_LAYOUT_SHORTCUT)}
-                  </kbd>
-                  <kbd data-shortcut-alt="l" className="text-white/40">
-                    {ileWorkCanvasCommandShortcutAltLabel(ILE_WORK_CANVAS_AUTO_LAYOUT_SHORTCUT)}
-                  </kbd>
-                </span>
-              </div>
-              <p className="mt-1 font-mono text-[11px] leading-snug text-white/70">
-                Toggle. {ILE_WORK_CANVAS_AUTO_LAYOUT_TOOLTIP}
               </p>
             </div>
           </li>

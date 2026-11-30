@@ -78,16 +78,6 @@
   color: var(--session-sidebar-bg);
 }
 
-[data-session-sidebar] [data-session-auto-layout-track="on"] {
-  background-color: var(--session-sidebar-accent);
-  border-color: var(--session-sidebar-accent);
-}
-
-[data-session-sidebar] [data-session-auto-layout-track="off"] {
-  background-color: var(--session-sidebar-panel);
-  border-color: var(--session-sidebar-border);
-}
-
 [data-session-sidebar] [data-ile-bar-save],
 [data-session-sidebar] [data-session-sidebar-actions] button {
   background-color: var(--session-sidebar-accent);

@@ -1,8 +1,6 @@
 "use client";
 
 import {
-  ILE_WORK_CANVAS_AUTO_LAYOUT_LABEL,
-  ILE_WORK_CANVAS_AUTO_LAYOUT_TOOLTIP,
   ILE_WORK_CANVAS_COMMANDS,
   type IleWorkCanvasCommandId,
 } from "@/lib/work-canvas/work-canvas-commands";
@@ -27,6 +25,12 @@ export const ILE_CANVAS_COMMAND_SIDEBAR_COMMIT_BAR_CLASS =
 
 export const ILE_CANVAS_COMMAND_SIDEBAR_MARK_CLASS = "h-3.5 w-3.5 shrink-0";
 
+/** Collapsed rail: square icon-only command. */
+export const ILE_CANVAS_COMMAND_STRIPE_CLASS =
+  "pointer-events-auto relative flex h-10 w-10 shrink-0 items-center justify-center rounded-none border border-white/35 bg-black text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:border-white hover:bg-neutral-950 disabled:cursor-not-allowed disabled:border-neutral-800 disabled:bg-neutral-950 disabled:text-neutral-600 disabled:opacity-100 disabled:shadow-none disabled:hover:border-neutral-800 disabled:hover:bg-neutral-950 disabled:hover:text-neutral-600";
+
+export const ILE_CANVAS_COMMAND_STRIPE_MARK_CLASS = "h-4 w-4 shrink-0";
+
 export function ileWorkCanvasCommandIndex(
   id: string,
   catalog: readonly { id: string }[] = ILE_WORK_CANVAS_COMMANDS,
@@ -48,7 +52,8 @@ const ICON_PATHS: Record<string, string> = {
   dictate: "M8 2.5a2 2 0 0 1 2 2V8a2 2 0 1 1-4 0V4.5a2 2 0 0 1 2-2zM5 8.5a3 3 0 0 0 6 0M8 11.5V14",
   pointer: "M4.2 8.2a3.6 3.6 0 1 1 3.6-3.6l5.8 5.8a2.2 2.2 0 0 1-3.1 3.1zM9.4 9.4l2.1 2.1M7 7.2l1.3 1.3M4.8 4.8l1.8 1.8",
   commit: "M3 8h10M10 5l3 3-3 3",
-  "auto-layout": "M3 3h4v4H3zM9 3h4v4H9zM3 9h4v4H3zM9 9h4v4H9z",
+  "rail-expand": "M6 3l5 5-5 5",
+  "rail-collapse": "M10 3L5 8l5 5",
 };
 
 /** Corner ticks, a stencil number, and a lamp. They follow the button color, including the dim disabled state. */
@@ -74,10 +79,9 @@ export function CommandPlate({ index }: { index: string }) {
 
 export function CommandMark({
   id,
-  label,
   className = "h-3.5 w-3.5",
 }: {
-  id: IleWorkCanvasCommandId | "dictate" | "pointer" | "commit" | "auto-layout";
+  id: IleWorkCanvasCommandId | "dictate" | "pointer" | "commit" | "rail-expand" | "rail-collapse";
   label?: string;
   className?: string;
 }) {
@@ -95,54 +99,9 @@ export function CommandMark({
       data-ile-command-mark={id}
       data-command-icon={id}
     >
-      <title>{label || id}</title>
       <path d={d} />
     </svg>
   );
 }
 
-export function AutoLayoutToggle({
-  enabled,
-  disabled,
-  onToggle,
-  compact = false,
-}: {
-  enabled: boolean;
-  disabled?: boolean;
-  onToggle: () => void;
-  compact?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      data-session-command="auto-layout"
-      data-session-auto-layout=""
-      aria-checked={enabled}
-      aria-label={ILE_WORK_CANVAS_AUTO_LAYOUT_LABEL}
-      title={ILE_WORK_CANVAS_AUTO_LAYOUT_TOOLTIP}
-      disabled={disabled}
-      onClick={onToggle}
-      className={
-        compact
-          ? "pointer-events-auto flex min-h-8 w-full min-w-0 items-center justify-between gap-2 rounded-none border border-white/40 bg-black px-2 py-1 text-left font-mono text-[10px] text-white hover:border-white disabled:cursor-not-allowed disabled:border-neutral-800 disabled:text-neutral-600"
-          : "pointer-events-auto flex min-h-[1.75rem] w-full min-w-0 shrink-0 items-center justify-between gap-2 rounded-none border border-white/40 bg-black px-2 py-1 text-left font-mono text-[10px] leading-none text-white hover:border-white disabled:cursor-not-allowed disabled:border-neutral-800 disabled:text-neutral-600"
-      }
-    >
-      <span className="min-w-0 truncate">{ILE_WORK_CANVAS_AUTO_LAYOUT_LABEL}</span>
-      <span
-        aria-hidden
-        data-session-auto-layout-track={enabled ? "on" : "off"}
-        className={`relative h-3.5 w-7 shrink-0 rounded-full border ${
-          enabled ? "border-white bg-white" : "border-white/50 bg-neutral-900"
-        }`}
-      >
-        <span
-          className={`absolute top-0.5 h-2 w-2 rounded-full transition-transform ${
-            enabled ? "left-4 bg-neutral-950" : "left-0.5 bg-white"
-          }`}
-        />
-      </span>
-    </button>
-  );
-}
+

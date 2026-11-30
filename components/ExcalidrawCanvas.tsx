@@ -10,7 +10,6 @@ import { useI18n } from "@/lib/i18n";
 import { bindIleSurfaceEditorEvents, bindIleSurfaceWheelZoom } from "@/lib/session-compact-window";
 import { ILE_CANVAS_TIMER_RESET_LOADING_MS } from "@/lib/work-canvas/work-canvas-timer";
 import {
-  ILE_WORK_CANVAS_AUTO_LAYOUT_SHORTCUT,
   ileWorkCanvasCommandByShortcut,
   ileWorkCanvasCommandShortcutKeyFromEvent,
 } from "@/lib/work-canvas/work-canvas-commands";
@@ -220,7 +219,7 @@ export function ExcalidrawCanvas({
   const [askInFlight, setAskInFlight] = useState(0);
   const lastReplaceNonceRef = useRef<string | number | null>(null);
   const [canvasSelectionActive, setCanvasSelectionActive] = useState(false);
-  const [autoLayoutEnabled, setAutoLayoutEnabled] = useState(false);
+  const [, setAutoLayoutEnabled] = useState(false);
   const [laserToolActive, setLaserToolActive] = useState(false);
   const toggleLaserTool = useCallback(() => {
     setLiveActiveTool(excalidrawAPIRef.current, ileWorkCanvasPointerNextTool(laserToolActive));
@@ -633,8 +632,6 @@ export function ExcalidrawCanvas({
     selectedCanvasElements,
     handleQuickAction,
     handleQuickActionRef,
-    toggleAutoLayout,
-    toggleAutoLayoutRef,
     writeDictatedText,
     submitCommand,
   } = commands;
@@ -653,11 +650,6 @@ export function ExcalidrawCanvas({
       if (typingInField) return;
       const letter = ileWorkCanvasCommandShortcutKeyFromEvent(event);
       if (letter) {
-        if (letter === ILE_WORK_CANVAS_AUTO_LAYOUT_SHORTCUT) {
-          event.preventDefault();
-          toggleAutoLayoutRef.current();
-          return;
-        }
         const command = ileWorkCanvasCommandByShortcut(letter, sessionMarkModeRef.current);
         if (command) {
           event.preventDefault();
@@ -680,7 +672,7 @@ export function ExcalidrawCanvas({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [canvasSelectionActive, handleQuickActionRef, toggleAutoLayoutRef]);
+  }, [canvasSelectionActive, handleQuickActionRef]);
 
   useEffect(() => {
     if (!ileCanvasSlashBarOpen({
@@ -1085,8 +1077,6 @@ export function ExcalidrawCanvas({
             getLiveTranscript={getLiveTranscript}
             viewModeEnabled={viewModeEnabled}
             writeDictatedText={writeDictatedText}
-            autoLayoutEnabled={autoLayoutEnabled}
-            onToggleAutoLayout={toggleAutoLayout}
             pointerActive={laserToolActive}
             onTogglePointer={toggleLaserTool}
             onDictateActive={onDictateActive}

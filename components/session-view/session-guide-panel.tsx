@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import {
-  AutoLayoutToggle,
   CommandMark,
   ILE_CANVAS_COMMAND_SIDEBAR_CLASS,
   ILE_CANVAS_COMMAND_SIDEBAR_MARK_CLASS,
+  ILE_CANVAS_COMMAND_STRIPE_CLASS,
+  ILE_CANVAS_COMMAND_STRIPE_MARK_CLASS,
 } from "@/components/excalidraw-canvas/command-plate";
 import { IleCanvasDictateButton } from "@/components/session-view/work-canvas-dictate-button";
 import { IleCanvasPointerButton } from "@/components/session-view/work-canvas-pointer-button";
@@ -32,13 +33,16 @@ type GuideTab = "commands" | "help";
  */
 export function SessionGuidePanel({
   guide,
-  remainingSeconds = 0,
+  remainingSeconds: _remainingSeconds = 0,
   inertCommands = false,
+  collapsed = false,
 }: {
   guide: SessionGuideId;
   remainingSeconds?: number;
   /** Protocol Settings preview: tiles look live, clicks do nothing. */
   inertCommands?: boolean;
+  /** Icon-only command stripe. */
+  collapsed?: boolean;
 }) {
   const canvasCommands = true;
   const [tab, setTab] = useState<GuideTab>("commands");
@@ -50,6 +54,77 @@ export function SessionGuidePanel({
   const catalog = ileWorkCanvasCommandsFor(guide).filter(
     (command) => !(dictating && command.id === "draw"),
   );
+  const commandTiles = (
+    <div
+      className={
+        collapsed
+          ? "flex flex-col items-center gap-0.5 px-1 pt-0.5"
+          : "grid shrink-0 grid-cols-2 gap-0.5 px-1.5 pt-0.5"
+      }
+    >
+      {catalog.map((command) => {
+        const needsSelection = ileWorkCanvasCommandNeedsSelection(command.id);
+        const ready =
+          inertCommands ||
+          (Boolean(bridge) && (!needsSelection || bridge?.selectionActive));
+        return (
+          <button
+            key={command.id}
+            type="button"
+            data-session-command={command.id}
+            title={`${command.tooltip} ${ileWorkCanvasCommandShortcutLabel(command.shortcut)}`}
+            aria-label={command.label}
+            disabled={!ready}
+            onClick={() => {
+              if (inertCommands || !ready || !bridge) return;
+              bridge.run(command.id);
+            }}
+            className={collapsed ? ILE_CANVAS_COMMAND_STRIPE_CLASS : ILE_CANVAS_COMMAND_SIDEBAR_CLASS}
+          >
+            <CommandMark
+              id={command.id}
+              label={command.label}
+              className={collapsed ? ILE_CANVAS_COMMAND_STRIPE_MARK_CLASS : ILE_CANVAS_COMMAND_SIDEBAR_MARK_CLASS}
+            />
+            {collapsed ? null : <span className="min-w-0 truncate">{command.label}</span>}
+          </button>
+        );
+      })}
+      <IleCanvasDictateButton
+        plate={!collapsed}
+        iconOnly={collapsed}
+        transcript={bridge?.dictate?.transcript ?? ""}
+        getLiveTranscript={bridge?.dictate?.getLiveTranscript}
+        onLiveText={(text) => bridge?.dictate?.write(text, false)}
+        onCommit={(text) => bridge?.dictate?.write(text, true)}
+        onRun={(text) => bridge?.dictate?.run(text)}
+        onActiveChange={(active) => {
+          setDictating(active);
+          bridge?.dictate?.onActive?.(active);
+        }}
+      />
+      <IleCanvasPointerButton
+        plate={!collapsed}
+        iconOnly={collapsed}
+        active={Boolean(bridge?.pointer?.active)}
+        disabled={!inertCommands && !bridge?.pointer}
+        onToggle={() => {
+          if (inertCommands) return;
+          bridge?.pointer?.toggle();
+        }}
+      />
+    </div>
+  );
+  if (collapsed) {
+    return (
+      <div data-session-guide={guide} data-session-guide-collapsed="" className="flex min-h-0 flex-col overflow-y-auto bg-black text-white">
+        {inertCommands ? (
+          <div data-session-commands-inert="" className="absolute inset-0 z-10" aria-hidden />
+        ) : null}
+        {commandTiles}
+      </div>
+    );
+  }
   return (
     <div data-session-guide={guide} className="flex flex-col overflow-hidden bg-black text-white">
       <div data-session-guide-tabs className="flex shrink-0 border-b border-white/30 bg-black">
@@ -88,67 +163,7 @@ export function SessionGuidePanel({
           {inertCommands ? (
             <div data-session-commands-inert="" className="absolute inset-0 z-10" aria-hidden />
           ) : null}
-          <div className="grid shrink-0 grid-cols-2 gap-0.5 px-1.5 pt-0.5">
-            {catalog.map((command) => {
-              const needsSelection = ileWorkCanvasCommandNeedsSelection(command.id);
-              const ready =
-                inertCommands ||
-                (Boolean(bridge) && (!needsSelection || bridge?.selectionActive));
-              return (
-                <button
-                  key={command.id}
-                  type="button"
-                  data-session-command={command.id}
-                  title={`${command.tooltip} ${ileWorkCanvasCommandShortcutLabel(command.shortcut)}`}
-                  aria-label={command.label}
-                  disabled={!ready}
-                  onClick={() => {
-                    if (inertCommands || !ready || !bridge) return;
-                    bridge.run(command.id);
-                  }}
-                  className={ILE_CANVAS_COMMAND_SIDEBAR_CLASS}
-                >
-                  <CommandMark
-                    id={command.id}
-                    label={command.label}
-                    className={ILE_CANVAS_COMMAND_SIDEBAR_MARK_CLASS}
-                  />
-                  <span className="min-w-0 truncate">{command.label}</span>
-                </button>
-              );
-            })}
-            <IleCanvasDictateButton
-              plate
-              transcript={bridge?.dictate?.transcript ?? ""}
-              getLiveTranscript={bridge?.dictate?.getLiveTranscript}
-              onLiveText={(text) => bridge?.dictate?.write(text, false)}
-              onCommit={(text) => bridge?.dictate?.write(text, true)}
-              onRun={(text) => bridge?.dictate?.run(text)}
-              onActiveChange={(active) => {
-                setDictating(active);
-                bridge?.dictate?.onActive?.(active);
-              }}
-            />
-            <IleCanvasPointerButton
-              plate
-              active={Boolean(bridge?.pointer?.active)}
-              disabled={!inertCommands && !bridge?.pointer}
-              onToggle={() => {
-                if (inertCommands) return;
-                bridge?.pointer?.toggle();
-              }}
-            />
-          </div>
-          <div className="flex shrink-0 flex-col gap-1 px-1.5 pb-2 pt-1">
-            <AutoLayoutToggle
-              enabled={Boolean(bridge?.autoLayout?.enabled)}
-              disabled={!inertCommands && !bridge?.autoLayout}
-              onToggle={() => {
-                if (inertCommands) return;
-                bridge?.autoLayout?.toggle();
-              }}
-            />
-          </div>
+          {commandTiles}
         </div>
       ) : (
         <div data-session-instructions className="flex max-h-56 flex-col overflow-hidden">

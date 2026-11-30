@@ -28,7 +28,6 @@ import { usePublishSessionCanvasCommands } from "@/components/session-view/sessi
 import { usePublishSessionMarkDraft } from "@/components/session-view/session-policy-context";
 import type { SessionMarkMode } from "@/lib/session-marks";
 import {
-  AutoLayoutToggle,
   CommandMark,
   CommandPlate,
   ILE_CANVAS_COMMAND_BUTTON_CLASS,
@@ -85,8 +84,6 @@ export function CanvasPromptBar({
   viewModeEnabled,
   writeDictatedText,
   onDictateActive,
-  autoLayoutEnabled = false,
-  onToggleAutoLayout,
   pointerActive = false,
   onTogglePointer,
   sessionMarkMode,
@@ -112,8 +109,6 @@ export function CanvasPromptBar({
   writeDictatedText: (text: string, commit: boolean) => IleWorkCanvasElement[];
   onDictateActive?: (active: boolean) => void;
   selectedCanvasElements: () => IleWorkCanvasElement[];
-  autoLayoutEnabled?: boolean;
-  onToggleAutoLayout?: () => void;
   pointerActive?: boolean;
   onTogglePointer?: () => void;
   sessionMarkMode?: SessionMarkMode | null;
@@ -180,8 +175,6 @@ export function CanvasPromptBar({
   void ileCanvasShowsCraftInsight(sessionMarkMode);
   void ileCanvasCraftInsightUsable();
   const dictateOn = dictateTranscript !== undefined && !viewModeEnabled;
-  const toggleAutoLayoutRef = useRef(onToggleAutoLayout);
-  toggleAutoLayoutRef.current = onToggleAutoLayout;
   const togglePointerRef = useRef(onTogglePointer);
   togglePointerRef.current = onTogglePointer;
   useEffect(() => {
@@ -213,15 +206,9 @@ export function CanvasPromptBar({
           }
         : null,
       craft: null,
-      autoLayout: toggleAutoLayoutRef.current
-        ? {
-            enabled: autoLayoutEnabled,
-            toggle: () => toggleAutoLayoutRef.current?.(),
-          }
-        : null,
+      autoLayout: null,
     });
   }, [
-    autoLayoutEnabled,
     canvasSelectionActive,
     dictateOn,
     dictateTranscript,
@@ -393,15 +380,6 @@ export function CanvasPromptBar({
                     );
                   })}
                 </div>
-                {onToggleAutoLayout ? (
-                  <div className="mt-1">
-                    <AutoLayoutToggle
-                      compact
-                      enabled={autoLayoutEnabled}
-                      onToggle={onToggleAutoLayout}
-                    />
-                  </div>
-                ) : null}
                 {ileCanvasSlashBarOpen({
                   selectionActive: canvasSelectionActive,
                   slashIntent: slashBarOpen,
