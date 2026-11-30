@@ -1,0 +1,49 @@
+# Think Canvas
+
+A local Excalidraw work board with AI command actions: **Simplify**, **Subdivide**, **Concepts**, **Do/run**, **Refactor**, plus **Auto layout**, **dictate**, and **pointer/laser**.
+
+This is a standalone thinking tool. It does not talk to Proof of Work, sessions, or any product backend.
+
+## Run locally
+
+```bash
+git clone https://github.com/dncolomer/think-canvas.git
+cd think-canvas
+npm install
+cp .env.example .env.local
+# put your xAI key in .env.local, or skip this and use Settings in the app
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). The board starts empty. Select marks on the canvas, then run a command from the left rail.
+
+## API key
+
+Chat completions need an xAI (or OpenAI-compatible) key. Set it in either place:
+
+1. **Environment variables** in `.env.local`:
+   - `XAI_API_KEY` and/or `AI_API_KEY`
+   - optional `AI_BASE_URL` (default `https://api.x.ai/v1`)
+   - optional `AI_CANVAS_ASK_MODEL`, `AI_CANVAS_COMMAND_MODEL`
+2. **Settings** in the app (local-only override, never committed). The Settings field is stored in the browser and sent with canvas turns.
+
+Restart `npm run dev` after changing `.env.local`.
+
+## Commands
+
+| Action | What it does |
+| --- | --- |
+| Simplify | Replace the selection with a plainer rewrite |
+| Subdivide | Fan the selection into parts locally |
+| Concepts | Ask the model for named concepts, then fan them out |
+| Do/run | Work the selection and leave the original in place |
+| Refactor | Delete the selection and replace it with a clearer rewrite |
+| Auto layout | Pack loose notes without overlapping drawings |
+| dictate | Place a Work note from speech |
+| pointer | Laser pointer. A question-mark stroke runs Simplify; a line into empty space runs Concepts; a second quick line upgrades that to Subdivide |
+
+## Tests
+
+```bash
+npm test
+```
