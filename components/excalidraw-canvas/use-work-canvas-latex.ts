@@ -62,11 +62,20 @@ export function useWorkCanvasLatex(input: {
     [canvasHostOrigin, sceneDataRef],
   );
 
-  useLayoutEffect(() => {
+  const placeLatexOverlay = useCallback(() => {
     const appState = appStateRef.current;
     if (!appState) return;
     placeLatexNodes(items, appState, canvasHostOrigin(), hostByIdRef.current);
   }, [canvasHostOrigin, items]);
 
-  return { latexItems: items, latexHostByIdRef: hostByIdRef, syncLatexOverlay };
+  useLayoutEffect(() => {
+    placeLatexOverlay();
+  }, [placeLatexOverlay]);
+
+  return {
+    latexItems: items,
+    latexHostByIdRef: hostByIdRef,
+    syncLatexOverlay,
+    placeLatexOverlay,
+  };
 }

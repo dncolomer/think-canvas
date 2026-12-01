@@ -109,6 +109,18 @@
   border-color: #525252;
 }
 
+/*
+ * KaTeX host lives inside `.excalidraw`, between the canvases and layer UI
+ * (--zIndex-interactiveCanvas: 2, --zIndex-layerUI: 4). Keep chrome above.
+ */
+[data-ile-excalidraw-host] [data-ile-canvas-latex-root] {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: visible;
+}
+
 /* KaTeX overlay sits on inverted canvas text; paint stored colors then invert. */
 [data-ile-excalidraw-host] .ile-work-canvas-latex {
   box-sizing: border-box;

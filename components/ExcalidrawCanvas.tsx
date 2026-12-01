@@ -593,7 +593,7 @@ export function ExcalidrawCanvas({
     isLoaded,
   });
 
-  const { latexItems, latexHostByIdRef, syncLatexOverlay } = useWorkCanvasLatex({
+  const { latexItems, latexHostByIdRef, syncLatexOverlay, placeLatexOverlay } = useWorkCanvasLatex({
     sceneDataRef,
     canvasHostOrigin,
   });
@@ -1055,7 +1055,13 @@ export function ExcalidrawCanvas({
           active={laserToolActive}
           onToggle={toggleLaserTool}
         />
-        <WorkCanvasLatexLayer items={latexItems} hostByIdRef={latexHostByIdRef} />
+        <WorkCanvasLatexLayer
+          items={latexItems}
+          hostByIdRef={latexHostByIdRef}
+          hostRef={canvasHostRef}
+          boardReady={isLoaded}
+          onNodesReady={placeLatexOverlay}
+        />
         <CanvasThinkingChips
           thinkingChips={thinkingChips}
           thinkingHostByIdRef={thinkingHostByIdRef}
