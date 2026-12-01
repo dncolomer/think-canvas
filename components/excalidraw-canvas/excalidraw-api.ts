@@ -1,5 +1,6 @@
 import {
   ILE_WORK_CANVAS_VIEWPORT_OPTS,
+  normalizeIleWorkCanvasElements,
   serializeIleWorkCanvasScene,
   type IleWorkCanvasAppState,
   type IleWorkCanvasElement,
@@ -261,7 +262,9 @@ export function commitScene(
   const flag = options?.applyingRemote as ApplyingRemoteFlag | undefined;
   if (remote && flag) lockApplyingRemote(flag);
   try {
-    api.updateScene(next);
+    api.updateScene(
+      next.elements ? { ...next, elements: normalizeIleWorkCanvasElements(next.elements) } : next,
+    );
     if (options?.scrollTo?.length) {
       followViewport(api, options.scrollTo);
     }

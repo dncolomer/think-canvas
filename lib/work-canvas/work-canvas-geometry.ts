@@ -58,20 +58,28 @@ export function ileWorkCanvasMarkRect(
   const y = Number(el.y) || 0;
   const w = Number(el.width) || 0;
   const h = Number(el.height) || 0;
-  let minX = Math.min(x, x + w);
-  let maxX = Math.max(x, x + w);
-  let minY = Math.min(y, y + h);
-  let maxY = Math.max(y, y + h);
   const points = Array.isArray(el.points) ? el.points : [];
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let hasStroke = false;
   for (const point of points) {
-    if (!Array.isArray(point)) continue;
+    if (!Array.isArray(point) || point.length < 2) continue;
     const px = x + (Number(point[0]) || 0);
     const py = y + (Number(point[1]) || 0);
     if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
+    hasStroke = true;
     minX = Math.min(minX, px);
     minY = Math.min(minY, py);
     maxX = Math.max(maxX, px);
     maxY = Math.max(maxY, py);
+  }
+  if (!hasStroke) {
+    minX = Math.min(x, x + w);
+    maxX = Math.max(x, x + w);
+    minY = Math.min(y, y + h);
+    maxY = Math.max(y, y + h);
   }
   if (!Number.isFinite(minX) || !Number.isFinite(minY) || !Number.isFinite(maxX) || !Number.isFinite(maxY)) {
     return null;

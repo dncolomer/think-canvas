@@ -469,7 +469,7 @@ function coerceElement(raw: unknown): IleWorkCanvasElement | null {
   const type = typeof rec.type === "string" ? rec.type : "";
   if (!type) return null;
   const id = typeof rec.id === "string" && rec.id.trim() ? rec.id : nextElementId("el");
-  return {
+  return normalizeIleWorkCanvasLinearElement({
     ...rec,
     id,
     type,
@@ -496,7 +496,7 @@ function coerceElement(raw: unknown): IleWorkCanvasElement | null {
     updated: Number(rec.updated) || Date.now(),
     link: typeof rec.link === "string" ? rec.link : null,
     locked: Boolean(rec.locked),
-  };
+  });
 }
 
 /**
@@ -647,6 +647,65 @@ function baseElement(
   };
 }
 
+const ILE_WORK_CANVAS_LINEAR_TYPES = new Set(["arrow", "line"]);
+
+/**
+ * Excalidraw's LinearElementEditor requires `points[0] === [0, 0]`.
+ * Shift x/y by the first point so the stroke stays on the board.
+ */
+export function normalizeIleWorkCanvasLinearElement(
+  el: IleWorkCanvasElement,
+): IleWorkCanvasElement {
+  if (!ILE_WORK_CANVAS_LINEAR_TYPES.has(el.type)) return el;
+  const raw = Array.isArray(el.points) ? el.points : [];
+  const points: number[][] = [];
+  for (const point of raw) {
+    if (!Array.isArray(point) || point.length < 2) continue;
+    const x = Number(point[0]);
+    const y = Number(point[1]);
+    points.push([Number.isFinite(x) ? x : 0, Number.isFinite(y) ? y : 0]);
+  }
+  if (points.length < 2) {
+    const width = Number(el.width) || DEFAULT_DIMENSION;
+    const height = Number(el.height) || 0;
+    points.length = 0;
+    points.push([0, 0], [width, height]);
+  }
+  const ox = points[0]![0];
+  const oy = points[0]![1];
+  if (ox === 0 && oy === 0) {
+    return points.length === raw.length ? el : { ...el, points };
+  }
+  const normalized = points.map((point, index) =>
+    index === 0 ? [0, 0] : [point[0]! - ox, point[1]! - oy],
+  );
+  let minX = 0;
+  let minY = 0;
+  let maxX = 0;
+  let maxY = 0;
+  for (const [px, py] of normalized) {
+    minX = Math.min(minX, px!);
+    minY = Math.min(minY, py!);
+    maxX = Math.max(maxX, px!);
+    maxY = Math.max(maxY, py!);
+  }
+  return {
+    ...el,
+    x: (Number(el.x) || 0) + ox,
+    y: (Number(el.y) || 0) + oy,
+    points: normalized,
+    width: maxX - minX,
+    height: maxY - minY,
+  };
+}
+
+export function normalizeIleWorkCanvasElements(
+  elements: readonly IleWorkCanvasElement[] | null | undefined,
+): IleWorkCanvasElement[] {
+  if (!elements?.length) return [];
+  return elements.map(normalizeIleWorkCanvasLinearElement);
+}
+
 /**
  * Shipped wrapper around Excalidraw `convertToExcalidrawElements`.
  * Turns skeletons into user-editable scene elements (`type: "text"` etc.).
@@ -705,7 +764,7 @@ export function convertIleWorkCanvasSkeletons(
             ? skeleton.startArrowhead
             : null;
       }
-      out.push(el);
+      out.push(normalizeIleWorkCanvasLinearElement(el));
       continue;
     }
     if (type === "image") {
