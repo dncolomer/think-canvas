@@ -6,6 +6,10 @@ import {
   type IleWorkCanvasFiles,
   type IleWorkCanvasScene,
 } from "@/lib/work-canvas/work-canvas";
+import {
+  ileWorkCanvasPersistedViewBackground,
+  ileWorkCanvasRestoreLatexSourceGlyphs,
+} from "@/lib/work-canvas/work-canvas-latex";
 
 export type LiveExcalidrawAppState = IleWorkCanvasAppState & {
   width?: number;
@@ -200,14 +204,16 @@ export function sanitizeWorkCanvasExportElements(
 }
 
 export async function exportWorkCanvasPng(input: WorkCanvasPngExportInput): Promise<Blob> {
-  const elements = sanitizeWorkCanvasExportElements(input.elements);
-  const storedBackground = String(
-    (input.appState as { viewBackgroundColor?: unknown } | undefined)?.viewBackgroundColor || "",
-  ).trim();
-  const viewBackgroundColor = storedBackground || "#0a0a0a";
+  const elements = ileWorkCanvasRestoreLatexSourceGlyphs(
+    sanitizeWorkCanvasExportElements(input.elements),
+  );
+  const viewBackgroundColor = ileWorkCanvasPersistedViewBackground(
+    input.appState as { viewBackgroundColor?: unknown } | undefined,
+    "#0a0a0a",
+  );
   const appState = {
-    viewBackgroundColor,
     ...(input.appState ?? {}),
+    viewBackgroundColor,
   };
   const files = input.files ?? {};
   const environment = input.environment;

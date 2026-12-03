@@ -1,4 +1,5 @@
 import { withoutSessionBranchNotes } from "@/lib/session-branch-model";
+import { ileWorkCanvasRestoreLatexSourceGlyphs } from "@/lib/work-canvas/work-canvas-latex";
 import {
   ileWorkCanvasPersistableAppState,
   ileWorkCanvasWithScrollToContent,
@@ -24,7 +25,7 @@ function sanitizeSceneData(
     };
   }
   return {
-    elements: scene.elements ?? [],
+    elements: ileWorkCanvasRestoreLatexSourceGlyphs(scene.elements ?? []),
     appState: withIleWorkCanvasGridAppState(
       ileWorkCanvasPersistableAppState(scene.appState),
       options,

@@ -109,10 +109,23 @@
   border-color: #525252;
 }
 
-/* KaTeX overlay sits on inverted canvas text; paint stored colors then invert. */
+/*
+ * KaTeX host lives inside `.excalidraw` under the canvases
+ * (--zIndex-canvas: 1, --zIndex-interactiveCanvas: 2, --zIndex-layerUI: 4)
+ * so freedraw strokes paint over math.
+ */
+[data-ile-excalidraw-host] [data-ile-canvas-latex-root] {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+/* KaTeX overlay sits on inverted canvas text; transparent fill avoids the inverted black box. */
 [data-ile-excalidraw-host] .ile-work-canvas-latex {
   box-sizing: border-box;
-  background: #f4f4f5;
+  background: transparent;
   color: #1e1e1e;
   filter: invert(1);
   line-height: 1.25;
