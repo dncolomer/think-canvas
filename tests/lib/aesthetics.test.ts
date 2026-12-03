@@ -45,6 +45,7 @@ describe("ported MAGI aesthetic stills", () => {
     expect(app).toContain("data-think-canvas-rail-toggle");
     expect(app).toContain("data-think-canvas-rail-collapsed");
     expect(app).toContain("data-think-canvas-boards-link");
+    expect(app).toContain("ThinkCanvasSaveBoard");
     const guide = readRepo("components/session-view/session-guide-panel.tsx");
     expect(guide).toContain("grid shrink-0 grid-cols-2");
     expect(guide).toContain("ILE_CANVAS_COMMAND_STRIPE_CLASS");

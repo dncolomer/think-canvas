@@ -1,19 +1,27 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   THINK_CANVAS_BOARDS,
   thinkCanvasBlankBoardHref,
   thinkCanvasBoardHref,
   thinkCanvasBoardHash,
+  type ThinkCanvasBoard,
 } from "@/lib/think-canvas-boards";
+import { listThinkCanvasDirectoryBoards } from "@/lib/think-canvas-saved-boards";
 import { THINK_CANVAS_HASH_PREFIX } from "@/lib/work-canvas/work-canvas-url";
 
 export function ThinkCanvasDirectory() {
+  const [boards, setBoards] = useState<readonly ThinkCanvasBoard[]>(THINK_CANVAS_BOARDS);
+
   useEffect(() => {
     const fragment = thinkCanvasBoardHash(window.location.hash || "");
     if (!fragment.startsWith(THINK_CANVAS_HASH_PREFIX)) return;
     window.location.replace(`${thinkCanvasBlankBoardHref()}#${fragment}`);
+  }, []);
+
+  useEffect(() => {
+    setBoards(listThinkCanvasDirectoryBoards(THINK_CANVAS_BOARDS));
   }, []);
 
   return (
@@ -28,9 +36,10 @@ export function ThinkCanvasDirectory() {
           </p>
           <h1 className="font-mono text-3xl font-semibold tracking-tight">Boards</h1>
           <p className="max-w-2xl font-mono text-[13px] leading-relaxed text-white/70">
-            Open a saved board to continue from that snapshot. The canvas lives in the
-            URL hash, so you can bookmark a tab or copy the address bar after a session.
-            API keys stay in the browser and never go into these links.
+            Open a saved board to continue from that snapshot. The live canvas stays in
+            the URL hash, so you can bookmark a tab or copy the address bar to share.
+            Save board on the canvas keeps a copy in this list on this device. API keys
+            stay in the browser and never go into these links.
           </p>
           <a
             href={thinkCanvasBlankBoardHref()}
@@ -41,11 +50,12 @@ export function ThinkCanvasDirectory() {
           </a>
         </header>
         <ul className="flex flex-col gap-3">
-          {THINK_CANVAS_BOARDS.map((board) => (
+          {boards.map((board) => (
             <li key={board.id}>
               <a
                 href={thinkCanvasBoardHref(board.hash)}
                 data-think-canvas-board-link={board.id}
+                data-think-canvas-board-origin={board.origin ?? "catalog"}
                 className="flex flex-col gap-2 border border-white/25 bg-neutral-950 px-4 py-4 hover:border-white hover:bg-neutral-900"
               >
                 <span className="flex items-baseline justify-between gap-4">
@@ -60,16 +70,16 @@ export function ThinkCanvasDirectory() {
                   </span>
                 ) : null}
                 <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-white/80">
-                  Open board
+                  {board.origin === "local" ? "Open saved board" : "Open board"}
                 </span>
               </a>
             </li>
           ))}
         </ul>
         <p className="font-mono text-[11px] leading-relaxed text-white/45">
-          Add a board by pasting a <code className="text-white/70">#tc1…</code> hash into{" "}
-          <code className="text-white/70">lib/think-canvas-boards.ts</code>, or ask the agent
-          at the end of a session.
+          Save board on the canvas adds a snapshot to this list on this device. Sharing is
+          still the board URL. Catalog boards ship with the app in{" "}
+          <code className="text-white/70">lib/think-canvas-boards.ts</code>.
         </p>
       </div>
     </main>

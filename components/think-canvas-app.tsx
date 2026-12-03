@@ -5,6 +5,7 @@ import { WorkCanvas } from "@/components/ExcalidrawCanvas";
 import { SessionCommandBridgeProvider } from "@/components/session-view/session-command-bridge";
 import { SessionGuidePanel } from "@/components/session-view/session-guide-panel";
 import { SessionTopicCard } from "@/components/session-view/session-topic-card";
+import { ThinkCanvasSaveBoard } from "@/components/think-canvas-save-board";
 import { ThinkCanvasSettings } from "@/components/think-canvas-settings";
 import {
   CommandMark,
@@ -49,7 +50,16 @@ export function ThinkCanvasApp() {
     const encoded = await encodeThinkCanvasHash(nextScene);
     lastWrittenHashRef.current = encoded.hash;
     replaceThinkCanvasLocationHash(encoded.hash);
+    return encoded.hash;
   }, []);
+
+  const flushHash = useCallback(async () => {
+    if (hashTimerRef.current) {
+      window.clearTimeout(hashTimerRef.current);
+      hashTimerRef.current = null;
+    }
+    return syncHash(sceneRef.current);
+  }, [syncHash]);
 
   const onAskSelected = useCallback(
     async (input: {
@@ -184,6 +194,11 @@ export function ThinkCanvasApp() {
             />
             {railCollapsed ? null : <span>Boards</span>}
           </a>
+          <ThinkCanvasSaveBoard
+            scene={scene}
+            railCollapsed={railCollapsed}
+            flushHash={flushHash}
+          />
           {railCollapsed ? (
             <SessionGuidePanel guide="verification" collapsed dictateListening={speech.listening} />
           ) : (

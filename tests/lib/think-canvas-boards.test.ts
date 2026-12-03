@@ -36,5 +36,7 @@ describe("think-canvas board directory", () => {
     const directory = readRepo("components/think-canvas-directory.tsx");
     expect(directory).toContain("data-think-canvas-directory");
     expect(directory).toContain("thinkCanvasBoardHref");
+    expect(directory).toContain("listThinkCanvasDirectoryBoards");
+    expect(readRepo("components/think-canvas-app.tsx")).toContain("ThinkCanvasSaveBoard");
   });
 });
