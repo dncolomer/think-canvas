@@ -133,6 +133,8 @@ describe("think-canvas saved boards", () => {
     const save = readRepo("components/think-canvas-save-board.tsx");
     expect(save).toContain("data-think-canvas-save-board");
     expect(save).toContain("saveThinkCanvasBoard");
+    expect(save).toContain("fixed bottom-2");
+    expect(save).not.toContain("flex-col-reverse");
     const directory = readRepo("components/think-canvas-directory.tsx");
     expect(directory).toContain("listThinkCanvasDirectoryBoards");
     expect(directory).toContain("data-think-canvas-board-origin");
