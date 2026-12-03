@@ -175,6 +175,8 @@ describe("work-canvas command buttons actually mutate the board", () => {
     );
     expect(arrows).toHaveLength(1);
     expect(brackets).toHaveLength(1);
+    expect(arrows[0]!.points?.[0]).toEqual([0, 0]);
+    expect(brackets[0]!.points?.[0]).toEqual([0, 0]);
     expect(arrows[0]!.endArrowhead).toBe(ILE_WORK_CANVAS_END_ARROWHEAD);
     expect(arrows[0]!.endBinding).toEqual(
       expect.objectContaining({ elementId: brackets[0]!.id }),
@@ -225,6 +227,8 @@ describe("work-canvas command buttons actually mutate the board", () => {
     );
     expect(conceptArrows).toHaveLength(1);
     expect(conceptBrackets).toHaveLength(1);
+    expect(conceptArrows[0]!.points?.[0]).toEqual([0, 0]);
+    expect(conceptBrackets[0]!.points?.[0]).toEqual([0, 0]);
     expect(conceptArrows[0]!.endArrowhead).toBe(ILE_WORK_CANVAS_END_ARROWHEAD);
     expect(liveText(fanned).some((line) => line.includes("Peaceful options"))).toBe(true);
     const selectedIds = fanned.appState.selectedElementIds as Record<string, boolean>;

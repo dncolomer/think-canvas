@@ -3,6 +3,7 @@ import { ileWorkCanvasRestoreLatexSourceGlyphs } from "@/lib/work-canvas/work-ca
 import {
   ileWorkCanvasPersistableAppState,
   ileWorkCanvasWithScrollToContent,
+  normalizeIleWorkCanvasElements,
   withIleWorkCanvasGridAppState,
   type IleWorkCanvasChrome,
   type IleWorkCanvasGridAppStateOptions,
@@ -25,7 +26,9 @@ function sanitizeSceneData(
     };
   }
   return {
-    elements: ileWorkCanvasRestoreLatexSourceGlyphs(scene.elements ?? []),
+    elements: normalizeIleWorkCanvasElements(
+      ileWorkCanvasRestoreLatexSourceGlyphs(scene.elements ?? []),
+    ),
     appState: withIleWorkCanvasGridAppState(
       ileWorkCanvasPersistableAppState(scene.appState),
       options,

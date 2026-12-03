@@ -517,7 +517,11 @@ export function ExcalidrawCanvas({
       );
       liveStrokeRef.current = nextStroke;
       if (restyled !== current) {
-        api.updateScene({ elements: restyled, appState: patch });
+        commitScene(
+          api,
+          { elements: restyled, appState: patch },
+          { remote: false },
+        );
         return;
       }
     }

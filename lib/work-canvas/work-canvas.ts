@@ -110,6 +110,8 @@ export {
   wrapIleWorkCanvasText,
   convertIleWorkCanvasSkeletons,
   convertToExcalidrawElements,
+  normalizeIleWorkCanvasLinearElement,
+  normalizeIleWorkCanvasElements,
   ILE_XAI_NOTE_PAD_X,
   ILE_XAI_NOTE_PAD_Y,
   ileWorkCanvasContentBounds,
