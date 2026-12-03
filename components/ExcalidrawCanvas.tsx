@@ -80,6 +80,10 @@ import { useWorkCanvasCommands } from "@/components/excalidraw-canvas/use-work-c
 import { useWorkCanvasLaser } from "@/components/excalidraw-canvas/use-work-canvas-laser";
 import { useWorkCanvasLatex } from "@/components/excalidraw-canvas/use-work-canvas-latex";
 import { WorkCanvasLatexLayer } from "@/components/excalidraw-canvas/work-canvas-latex-layer";
+import {
+  ILE_WORK_CANVAS_LIVE_VIEW_BACKGROUND,
+  ileWorkCanvasWithLiveTransparentFill,
+} from "@/lib/work-canvas/work-canvas-latex";
 import { IleLaserToolbarSlot } from "@/components/excalidraw-canvas/laser-toolbar-slot";
 import { useSessionSidebarStyle } from "@/lib/use-session-sidebar-style";
 import {
@@ -249,7 +253,9 @@ export function ExcalidrawCanvas({
 
   const sceneDataRef = useRef<IleWorkCanvasScene | null>(null);
   const initialSceneDataRef = useRef(
-    openCanvasScene(initialSceneData, !openFocusRole, canvasChrome),
+    ileWorkCanvasWithLiveTransparentFill(
+      openCanvasScene(initialSceneData, !openFocusRole, canvasChrome),
+    ),
   );
   const onSceneChangeRef = useRef(onSceneChange);
   const onCanvasChangeRef = useRef(onCanvasChange);
@@ -490,7 +496,7 @@ export function ExcalidrawCanvas({
         }
       | undefined;
     const patch: Record<string, unknown> = {
-      viewBackgroundColor: chrome.viewBackgroundColor,
+      viewBackgroundColor: ILE_WORK_CANVAS_LIVE_VIEW_BACKGROUND,
     };
     if (liveCanvasChrome || typeof source?.zenModeEnabled !== "boolean") {
       patch.zenModeEnabled = chrome.zenModeEnabled;
@@ -593,9 +599,11 @@ export function ExcalidrawCanvas({
     isLoaded,
   });
 
-  const { latexItems, latexHostByIdRef, syncLatexOverlay } = useWorkCanvasLatex({
+  const { latexItems, latexHostByIdRef, syncLatexOverlay, placeLatexOverlay } = useWorkCanvasLatex({
     sceneDataRef,
     canvasHostOrigin,
+    apiRef: excalidrawAPIRef,
+    applyingRemoteRef,
   });
 
   const syncCanvasSelection = useCallback((appState: LiveExcalidrawAppState) => {
@@ -747,7 +755,9 @@ export function ExcalidrawCanvas({
   ]);
 
   useEffect(() => {
-    const next = openCanvasScene(initialSceneData, true, canvasChromeRef.current);
+    const next = ileWorkCanvasWithLiveTransparentFill(
+      openCanvasScene(initialSceneData, true, canvasChromeRef.current),
+    );
     initialSceneDataRef.current = next;
     if (ileWorkCanvasHasLiveElements(initialSceneData)) {
       userClearedRef.current = false;
@@ -765,7 +775,10 @@ export function ExcalidrawCanvas({
       if (!elements.length) return null;
       return await exportWorkCanvasPngDataUrl({
         elements,
-        appState: { ...api.getAppState() },
+        appState: {
+          ...api.getAppState(),
+          viewBackgroundColor: canvasChromeRef.current.viewBackgroundColor,
+        },
         files: { ...api.getFiles() },
       });
     } catch (err) {
@@ -1010,10 +1023,12 @@ export function ExcalidrawCanvas({
     !excalidrawAPIRef.current &&
     ileWorkCanvasHasLiveElements(initialSceneData)
   ) {
-    initialSceneDataRef.current = openCanvasScene(
-      initialSceneData,
-      !openFocusRole,
-      canvasChromeRef.current,
+    initialSceneDataRef.current = ileWorkCanvasWithLiveTransparentFill(
+      openCanvasScene(
+        initialSceneData,
+        !openFocusRole,
+        canvasChromeRef.current,
+      ),
     );
   }
 
@@ -1055,7 +1070,13 @@ export function ExcalidrawCanvas({
           active={laserToolActive}
           onToggle={toggleLaserTool}
         />
-        <WorkCanvasLatexLayer items={latexItems} hostByIdRef={latexHostByIdRef} />
+        <WorkCanvasLatexLayer
+          items={latexItems}
+          hostByIdRef={latexHostByIdRef}
+          hostRef={canvasHostRef}
+          boardReady={isLoaded}
+          onNodesReady={placeLatexOverlay}
+        />
         <CanvasThinkingChips
           thinkingChips={thinkingChips}
           thinkingHostByIdRef={thinkingHostByIdRef}

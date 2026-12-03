@@ -7,6 +7,12 @@ import type { IleWorkCanvasElement } from "@/lib/work-canvas/work-canvas-scene";
 
 export const ILE_WORK_CANVAS_LATEX_OVERLAY = "ile-work-canvas-latex";
 
+/** Live Excalidraw fill. Host paints the board color so KaTeX under the canvases shows through. */
+export const ILE_WORK_CANVAS_LIVE_VIEW_BACKGROUND = "transparent";
+
+/** Original source-glyph opacity, stored only while the KaTeX overlay is hiding the text. */
+export const ILE_LATEX_SOURCE_OPACITY_KEY = "ileLatexSourceOpacity";
+
 export type IleWorkCanvasLatexPart =
   | { kind: "text"; value: string }
   | { kind: "math"; value: string; display: boolean };
@@ -195,4 +201,108 @@ export function ileWorkCanvasLatexTargets(
 
 export function ileWorkCanvasLatexSignature(targets: readonly IleWorkCanvasLatexTarget[]): string {
   return targets.map((item) => `${item.id}:${item.html.length}:${item.width}:${item.fontSize}`).join("|");
+}
+
+function readStoredSourceOpacity(el: IleWorkCanvasElement): number | null {
+  const raw = el.customData?.[ILE_LATEX_SOURCE_OPACITY_KEY];
+  if (typeof raw === "number" && Number.isFinite(raw)) return raw;
+  if (typeof raw === "string" && raw.trim()) {
+    const n = Number(raw);
+    if (Number.isFinite(n)) return n;
+  }
+  return null;
+}
+
+function withoutStoredSourceOpacity(
+  customData: Record<string, unknown> | null | undefined,
+): Record<string, unknown> | null {
+  if (!customData || !(ILE_LATEX_SOURCE_OPACITY_KEY in customData)) {
+    return customData ?? null;
+  }
+  const next = { ...customData };
+  delete next[ILE_LATEX_SOURCE_OPACITY_KEY];
+  return Object.keys(next).length ? next : null;
+}
+
+/**
+ * Hide source glyphs for text that has a KaTeX overlay (opacity 0). Restore
+ * glyphs that are no longer overlaid. Returns null when the scene is unchanged.
+ */
+export function ileWorkCanvasHideLatexSourceGlyphs(
+  elements: readonly IleWorkCanvasElement[] | null | undefined,
+  overlayIds: Iterable<string>,
+): IleWorkCanvasElement[] | null {
+  if (!elements?.length) return null;
+  const hidden = overlayIds instanceof Set ? overlayIds : new Set(overlayIds);
+  let changed = false;
+  const next = elements.map((el) => {
+    if (!el || el.isDeleted || el.type !== "text") return el;
+    const shouldHide = hidden.has(el.id);
+    const stored = readStoredSourceOpacity(el);
+    if (shouldHide) {
+      if (el.opacity === 0 && stored != null) return el;
+      const original = stored ?? (el.opacity == null ? 100 : Number(el.opacity) || 0);
+      changed = true;
+      return {
+        ...el,
+        opacity: 0,
+        customData: { ...(el.customData ?? {}), [ILE_LATEX_SOURCE_OPACITY_KEY]: original },
+      };
+    }
+    if (stored == null) return el;
+    changed = true;
+    return {
+      ...el,
+      opacity: stored,
+      customData: withoutStoredSourceOpacity(el.customData),
+    };
+  });
+  return changed ? next : null;
+}
+
+/** Restore source-glyph opacity and drop the hide marker for persist/export. */
+export function ileWorkCanvasRestoreLatexSourceGlyphs(
+  elements: readonly IleWorkCanvasElement[] | null | undefined,
+): IleWorkCanvasElement[] {
+  if (!elements?.length) return elements ? [...elements] : [];
+  let changed = false;
+  const next = elements.map((el) => {
+    if (!el) return el;
+    const stored = readStoredSourceOpacity(el);
+    if (stored != null) {
+      changed = true;
+      return {
+        ...el,
+        opacity: stored,
+        customData: withoutStoredSourceOpacity(el.customData),
+      };
+    }
+    if (el.isDeleted || el.type !== "text" || el.opacity !== 0) return el;
+    const source = String(el.originalText || el.text || "");
+    if (!ileWorkCanvasTextHasLatex(source)) return el;
+    changed = true;
+    return { ...el, opacity: 100 };
+  });
+  return changed ? next : [...elements];
+}
+
+export function ileWorkCanvasPersistedViewBackground(
+  appState: { viewBackgroundColor?: unknown } | null | undefined,
+  fallback: string,
+): string {
+  const stored = String(appState?.viewBackgroundColor || "").trim();
+  if (!stored || stored === ILE_WORK_CANVAS_LIVE_VIEW_BACKGROUND) return fallback;
+  return stored;
+}
+
+export function ileWorkCanvasWithLiveTransparentFill<T extends { appState?: Record<string, unknown> }>(
+  scene: T,
+): T {
+  return {
+    ...scene,
+    appState: {
+      ...(scene.appState ?? {}),
+      viewBackgroundColor: ILE_WORK_CANVAS_LIVE_VIEW_BACKGROUND,
+    },
+  };
 }

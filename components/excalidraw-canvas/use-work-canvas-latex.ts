@@ -1,8 +1,13 @@
 "use client";
 
 import { useCallback, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
-import type { LiveExcalidrawAppState } from "@/components/excalidraw-canvas/excalidraw-api";
 import {
+  commitScene,
+  type LiveExcalidrawAPI,
+  type LiveExcalidrawAppState,
+} from "@/components/excalidraw-canvas/excalidraw-api";
+import {
+  ileWorkCanvasHideLatexSourceGlyphs,
   ileWorkCanvasLatexSignature,
   ileWorkCanvasLatexTargets,
   type IleWorkCanvasLatexTarget,
@@ -41,8 +46,10 @@ function placeLatexNodes(
 export function useWorkCanvasLatex(input: {
   sceneDataRef: MutableRefObject<IleWorkCanvasScene | null>;
   canvasHostOrigin: () => IleWorkCanvasHostRect;
+  apiRef?: MutableRefObject<LiveExcalidrawAPI | null>;
+  applyingRemoteRef?: MutableRefObject<boolean>;
 }) {
-  const { sceneDataRef, canvasHostOrigin } = input;
+  const { sceneDataRef, canvasHostOrigin, apiRef, applyingRemoteRef } = input;
   const [items, setItems] = useState<IleWorkCanvasLatexTarget[]>([]);
   const hostByIdRef = useRef(new Map<string, HTMLDivElement>());
   const signatureRef = useRef("");
@@ -58,15 +65,33 @@ export function useWorkCanvasLatex(input: {
         setItems(next);
       }
       placeLatexNodes(next, appState, canvasHostOrigin(), hostByIdRef.current);
+      const api = apiRef?.current;
+      const live = api?.getSceneElements() ?? sceneDataRef.current?.elements;
+      const hidden = ileWorkCanvasHideLatexSourceGlyphs(
+        live,
+        next.map((item) => item.id),
+      );
+      if (hidden && api) {
+        commitScene(api, { elements: hidden }, { applyingRemote: applyingRemoteRef });
+      }
     },
-    [canvasHostOrigin, sceneDataRef],
+    [apiRef, applyingRemoteRef, canvasHostOrigin, sceneDataRef],
   );
 
-  useLayoutEffect(() => {
+  const placeLatexOverlay = useCallback(() => {
     const appState = appStateRef.current;
     if (!appState) return;
     placeLatexNodes(items, appState, canvasHostOrigin(), hostByIdRef.current);
   }, [canvasHostOrigin, items]);
 
-  return { latexItems: items, latexHostByIdRef: hostByIdRef, syncLatexOverlay };
+  useLayoutEffect(() => {
+    placeLatexOverlay();
+  }, [placeLatexOverlay]);
+
+  return {
+    latexItems: items,
+    latexHostByIdRef: hostByIdRef,
+    syncLatexOverlay,
+    placeLatexOverlay,
+  };
 }
