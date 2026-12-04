@@ -8,22 +8,33 @@ The package knows nothing about Uncertain Systems sessions, proof of work, auth,
 - Demo: [`apps/demo`](apps/demo)
 - Live directory: [https://dncolomer.github.io/unsys-canvas/](https://dncolomer.github.io/unsys-canvas/)
 
-## Install the package from git
+## Install the package
 
-This repo is not published to npm. Install the workspace package from GitHub (the `prepare` script builds `dist/`):
+This repo is not published to npm. The library lives in `packages/unsys-canvas` (`prepare` builds `dist/`).
+
+**npm does not support** git subdirectory specs (`github:user/repo#ref:subdir`). That form installs the **repo root** (and `npm` warns `ignoring unknown key "main"`). Use one of these instead:
+
+**npm** — clone, then install the folder (or a packed tarball):
 
 ```bash
-npm install github:dncolomer/unsys-canvas#main:packages/unsys-canvas
+git clone https://github.com/dncolomer/unsys-canvas.git
+cd unsys-canvas
+npm install
+npm install ./packages/unsys-canvas
+# or, from another app:
+# npm install /path/to/unsys-canvas/packages/unsys-canvas
 ```
 
-Equivalent spec in `package.json`:
+```bash
+cd packages/unsys-canvas && npm pack
+npm install ./unsys-canvas-0.1.0.tgz
+```
 
-```json
-{
-  "dependencies": {
-    "unsys-canvas": "github:dncolomer/unsys-canvas#main:packages/unsys-canvas"
-  }
-}
+**pnpm / yarn** — subdirectory git install:
+
+```bash
+pnpm add github:dncolomer/unsys-canvas#main:packages/unsys-canvas
+# yarn: "unsys-canvas": "dncolomer/unsys-canvas#main:packages/unsys-canvas"
 ```
 
 Peer dependencies (install these in the host app): `react`, `react-dom`, and `@excalidraw/excalidraw@0.18.0-c0a0ca3`.
