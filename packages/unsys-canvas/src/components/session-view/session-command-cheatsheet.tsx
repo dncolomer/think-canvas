@@ -1,0 +1,115 @@
+"use client";
+
+import { CommandMark } from "@/components/excalidraw-canvas/command-plate";
+import {
+  UNSYS_CANVAS_CHEATSHEET_LABEL,
+  UNSYS_CANVAS_SHORTCUT_MOD_HINT,
+  unsysCanvasCommandShortcutAltLabel,
+  unsysCanvasCommandShortcutAppleLabel,
+  unsysCanvasCommandsFor,
+  type UnsysCanvasCommandId,
+} from "@/lib/work-canvas/work-canvas-commands";
+import {
+  UNSYS_CANVAS_POINTER_LABEL,
+  UNSYS_CANVAS_POINTER_SHORTCUT,
+  UNSYS_CANVAS_POINTER_TOOLTIP,
+} from "@/lib/work-canvas/work-canvas-laser-gestures";
+import { useExtraCommands } from "@/components/extra-commands-context";
+import type { SessionGuideId } from "@/lib/session-instructions";
+
+export function CanvasCommandCheatsheet({
+  guide,
+  open,
+  onClose,
+}: {
+  guide?: string;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const extras = useExtraCommands();
+  if (!open) return null;
+  const commands = unsysCanvasCommandsFor(guide, extras);
+  return (
+    <div
+      data-unsys-canvas-command-cheatsheet
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={UNSYS_CANVAS_CHEATSHEET_LABEL}
+        className="max-h-[min(42rem,calc(100vh-2rem))] w-full max-w-xl overflow-y-auto border border-white bg-black p-5 text-white"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 className="font-mono text-[12px] font-semibold uppercase tracking-[0.16em]">
+            {UNSYS_CANVAS_CHEATSHEET_LABEL}
+          </h2>
+          <button
+            type="button"
+            data-unsys-canvas-command-cheatsheet-close
+            onClick={onClose}
+            className="border border-white/40 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-white/80 hover:border-white hover:text-white"
+          >
+            Close
+          </button>
+        </div>
+        <p
+          data-unsys-canvas-command-cheatsheet-mac
+          className="mb-3 font-mono text-[11px] leading-snug text-white/70"
+        >
+          {UNSYS_CANVAS_SHORTCUT_MOD_HINT}
+        </p>
+        <ul className="flex flex-col gap-2">
+          {commands.map((command) => (
+            <li
+              key={command.id}
+              data-unsys-canvas-command-cheatsheet-row={command.id}
+              className="flex items-start gap-2 border border-white/20 px-2 py-2"
+            >
+              <CommandMark
+                id={command.id as UnsysCanvasCommandId}
+                label={command.label}
+                className="mt-0.5 h-4 w-4 shrink-0"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="font-mono text-[12px] font-semibold">{command.label}</span>
+                  <span className="flex shrink-0 items-baseline gap-1.5 font-mono text-[10px] text-white/55">
+                    <kbd data-shortcut-apple={command.shortcut}>
+                      {unsysCanvasCommandShortcutAppleLabel(command.shortcut)}
+                    </kbd>
+                    <kbd data-shortcut-alt={command.shortcut} className="text-white/40">
+                      {unsysCanvasCommandShortcutAltLabel(command.shortcut)}
+                    </kbd>
+                  </span>
+                </div>
+                <p className="mt-1 font-mono text-[11px] leading-snug text-white/70">{command.tooltip}</p>
+              </div>
+            </li>
+          ))}
+          <li
+            data-unsys-canvas-command-cheatsheet-row="pointer"
+            className="flex items-start gap-2 border border-white/20 px-2 py-2"
+          >
+            <CommandMark id="pointer" label={UNSYS_CANVAS_POINTER_LABEL} className="mt-0.5 h-4 w-4 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="font-mono text-[12px] font-semibold">{UNSYS_CANVAS_POINTER_LABEL}</span>
+                <span className="flex shrink-0 items-baseline gap-1.5 font-mono text-[10px] text-white/55">
+                  <kbd data-shortcut-apple={UNSYS_CANVAS_POINTER_SHORTCUT}>
+                    {UNSYS_CANVAS_POINTER_SHORTCUT.toUpperCase()}
+                  </kbd>
+                </span>
+              </div>
+              <p className="mt-1 font-mono text-[11px] leading-snug text-white/70">
+                Toggle. {UNSYS_CANVAS_POINTER_TOOLTIP}
+              </p>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,187 @@
+/**
+ * Device-local saved boards. Live editing still lives in the URL hash;
+ * this store is only the durable copies the directory list can show.
+ */
+import {
+  unsysCanvasBoardHash,
+  type UnsysCanvasBoard,
+} from "@/lib/unsys-canvas-boards";
+import { UNSYS_CANVAS_HASH_PREFIX } from "unsys-canvas/core";
+
+export const UNSYS_CANVAS_SAVED_BOARDS_STORAGE = "unsys-canvas.savedBoards";
+
+export type UnsysCanvasBoardStorage = {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+};
+
+export type SaveUnsysCanvasBoardReason =
+  | "empty-hash"
+  | "invalid-hash"
+  | "quota"
+  | "unavailable";
+
+export type SaveUnsysCanvasBoardResult =
+  | { ok: true; board: UnsysCanvasBoard; boards: UnsysCanvasBoard[] }
+  | { ok: false; reason: SaveUnsysCanvasBoardReason };
+
+type UnsysCanvasBoardTextSource = {
+  elements?: Array<{
+    type?: string;
+    isDeleted?: boolean;
+    text?: unknown;
+    originalText?: unknown;
+  }>;
+};
+
+export function unsysCanvasBoardAddedStamp(now = new Date()): string {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  const hours = String(now.getHours()).padStart(2, "0");
+  const minutes = String(now.getMinutes()).padStart(2, "0");
+  return `${year}-${month}-${day} ${hours}:${minutes}`;
+}
+
+export function firstUnsysCanvasBoardText(
+  scene: UnsysCanvasBoardTextSource | null | undefined,
+): string {
+  const elements = scene?.elements;
+  if (!Array.isArray(elements)) return "";
+  for (const el of elements) {
+    if (!el || el.type !== "text" || el.isDeleted) continue;
+    const text = String(el.text || el.originalText || "")
+      .trim()
+      .replace(/\s+/g, " ");
+    if (text) return text;
+  }
+  return "";
+}
+
+export function defaultUnsysCanvasBoardTitle(input?: {
+  text?: string;
+  now?: Date;
+}): string {
+  const text = String(input?.text || "").trim();
+  if (text) return text.slice(0, 60);
+  return `Board ${unsysCanvasBoardAddedStamp(input?.now).slice(0, 10)}`;
+}
+
+export function parseSavedUnsysCanvasBoards(raw: string | null | undefined): UnsysCanvasBoard[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    const boards: UnsysCanvasBoard[] = [];
+    const seen = new Set<string>();
+    for (const item of parsed) {
+      const board = coerceSavedBoard(item);
+      if (!board) continue;
+      if (seen.has(board.hash)) continue;
+      seen.add(board.hash);
+      boards.push(board);
+    }
+    return boards;
+  } catch {
+    return [];
+  }
+}
+
+export function mergeUnsysCanvasBoards(
+  catalog: readonly UnsysCanvasBoard[],
+  saved: readonly UnsysCanvasBoard[],
+): UnsysCanvasBoard[] {
+  const out: UnsysCanvasBoard[] = [];
+  const seen = new Set<string>();
+  const push = (board: UnsysCanvasBoard, origin: UnsysCanvasBoard["origin"]) => {
+    const hash = unsysCanvasBoardHash(board.hash);
+    if (!hash || seen.has(hash)) return;
+    seen.add(hash);
+    out.push({ ...board, hash, origin: board.origin ?? origin });
+  };
+  for (const board of saved) push(board, "local");
+  for (const board of catalog) push(board, "catalog");
+  return out;
+}
+
+export function upsertSavedUnsysCanvasBoard(
+  existing: readonly UnsysCanvasBoard[],
+  input: { title: string; hash: string; note?: string; now?: Date; id?: string },
+): SaveUnsysCanvasBoardResult {
+  const hash = unsysCanvasBoardHash(input.hash);
+  if (!hash) return { ok: false, reason: "empty-hash" };
+  if (!hash.startsWith(UNSYS_CANVAS_HASH_PREFIX) || hash.length <= UNSYS_CANVAS_HASH_PREFIX.length) {
+    return { ok: false, reason: "invalid-hash" };
+  }
+  const title = String(input.title || "").trim() || defaultUnsysCanvasBoardTitle({ now: input.now });
+  const previous = existing.find((board) => unsysCanvasBoardHash(board.hash) === hash);
+  const board: UnsysCanvasBoard = {
+    id: input.id || previous?.id || newSavedBoardId(input.now),
+    title,
+    added: unsysCanvasBoardAddedStamp(input.now),
+    note: input.note?.trim() || previous?.note || "Saved on this device.",
+    hash,
+    origin: "local",
+  };
+  const boards = [board, ...existing.filter((item) => unsysCanvasBoardHash(item.hash) !== hash)];
+  return { ok: true, board, boards };
+}
+
+export function readSavedUnsysCanvasBoards(
+  storage: UnsysCanvasBoardStorage | null = windowBoardStorage(),
+): UnsysCanvasBoard[] {
+  if (!storage) return [];
+  try {
+    return parseSavedUnsysCanvasBoards(storage.getItem(UNSYS_CANVAS_SAVED_BOARDS_STORAGE));
+  } catch {
+    return [];
+  }
+}
+
+export function saveUnsysCanvasBoard(
+  input: { title: string; hash: string; note?: string; now?: Date },
+  storage: UnsysCanvasBoardStorage | null = windowBoardStorage(),
+): SaveUnsysCanvasBoardResult {
+  if (!storage) return { ok: false, reason: "unavailable" };
+  const upserted = upsertSavedUnsysCanvasBoard(readSavedUnsysCanvasBoards(storage), input);
+  if (!upserted.ok) return upserted;
+  try {
+    storage.setItem(UNSYS_CANVAS_SAVED_BOARDS_STORAGE, JSON.stringify(upserted.boards));
+    return upserted;
+  } catch {
+    return { ok: false, reason: "quota" };
+  }
+}
+
+export function listUnsysCanvasDirectoryBoards(
+  catalog: readonly UnsysCanvasBoard[],
+  storage: UnsysCanvasBoardStorage | null = windowBoardStorage(),
+): UnsysCanvasBoard[] {
+  return mergeUnsysCanvasBoards(catalog, readSavedUnsysCanvasBoards(storage));
+}
+
+function coerceSavedBoard(item: unknown): UnsysCanvasBoard | null {
+  if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+  const rec = item as Record<string, unknown>;
+  const hash = unsysCanvasBoardHash(String(rec.hash || ""));
+  if (!hash.startsWith(UNSYS_CANVAS_HASH_PREFIX)) return null;
+  const title = String(rec.title || "").trim();
+  if (!title) return null;
+  const id = String(rec.id || "").trim() || `local-${hash.slice(0, 24)}`;
+  const added = String(rec.added || "").trim() || unsysCanvasBoardAddedStamp();
+  const note = typeof rec.note === "string" && rec.note.trim() ? rec.note.trim() : undefined;
+  return { id, title, added, note, hash, origin: "local" };
+}
+
+function newSavedBoardId(now = new Date()): string {
+  return `local-${now.getTime().toString(36)}`;
+}
+
+function windowBoardStorage(): UnsysCanvasBoardStorage | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}

@@ -1,0 +1,182 @@
+"use client";
+
+import { type CSSProperties, type ReactNode } from "react";
+import {
+  ExcalidrawCanvas,
+  type ExcalidrawCanvasProps,
+} from "@/components/ExcalidrawCanvas";
+import { ExtraCommandsProvider } from "@/components/extra-commands-context";
+import { CanvasCommandBridgeProvider } from "@/components/session-view/session-command-bridge";
+import { CanvasCommandRail } from "@/components/session-view/session-guide-panel";
+import {
+  parseUnsysCanvasStyle,
+  unsysCanvasSidebarStyleCssVars,
+  type UnsysCanvasStyle,
+} from "@/lib/canvas-style";
+import type { UnsysCanvasHostCommand } from "@/lib/work-canvas/work-canvas-commands";
+import type { UnsysCanvasAskKind, UnsysCanvasElement, UnsysCanvasScene, UnsysCanvasSkeleton } from "@/lib/work-canvas/work-canvas";
+import type { UnsysCanvasEvent } from "@/lib/events";
+import "@/styles/sidebar-theme.css";
+
+export type UnsysCanvasSlots = {
+  /** Replace the entire left rail. `null` hides it. */
+  rail?: ReactNode | null;
+  topic?: ReactNode;
+  commands?: ReactNode;
+  footer?: ReactNode;
+  actions?: ReactNode;
+};
+
+export type UnsysCanvasAskInput = {
+  prompt: string;
+  selectedElements: UnsysCanvasElement[];
+  scene: UnsysCanvasScene;
+  kind?: UnsysCanvasAskKind;
+};
+
+export type UnsysCanvasAskResult = {
+  text: string;
+  elements?: UnsysCanvasSkeleton[] | null;
+  origin?: { x?: number; y?: number } | null;
+  raw?: string | null;
+};
+
+export type UnsysCanvasProps = {
+  scene?: UnsysCanvasScene | null;
+  initialScene?: UnsysCanvasScene | null;
+  onSceneChange: (scene: UnsysCanvasScene) => void;
+  onEvent?: (events: UnsysCanvasEvent[]) => void;
+  onCanvasEvents?: (events: UnsysCanvasEvent[]) => void;
+  onAsk: (input: UnsysCanvasAskInput) => Promise<UnsysCanvasAskResult>;
+  style?: UnsysCanvasStyle | null;
+  slots?: UnsysCanvasSlots;
+  commands?: readonly UnsysCanvasHostCommand[];
+  railCollapsed?: boolean;
+  onRailCollapsedChange?: (collapsed: boolean) => void;
+  boardId?: string | null;
+  askBusy?: boolean;
+  dictateTranscript?: string;
+  dictateListening?: boolean;
+  getLiveTranscript?: () => string;
+  onDictateActive?: (active: boolean) => void;
+  className?: string;
+} & Omit<
+  ExcalidrawCanvasProps,
+  | "initialSceneData"
+  | "onSceneChange"
+  | "onAsk"
+  | "onEvent"
+  | "style"
+  | "sidebarStyle"
+  | "extraCommands"
+  | "markMode"
+>;
+
+export function UnsysCanvas({
+  scene,
+  initialScene,
+  onSceneChange,
+  onEvent,
+  onCanvasEvents,
+  onAsk,
+  style,
+  slots,
+  commands,
+  railCollapsed = false,
+  onRailCollapsedChange,
+  boardId = "unsys-canvas",
+  className,
+  ...boardProps
+}: UnsysCanvasProps) {
+  if (typeof onAsk !== "function") {
+    throw new Error("UnsysCanvas requires an onAsk handler; the package does not call any LLM.");
+  }
+  const resolvedStyle = parseUnsysCanvasStyle(style);
+  const cssVars = unsysCanvasSidebarStyleCssVars(resolvedStyle) as CSSProperties;
+  const hideRail = slots && "rail" in slots && slots.rail === null;
+  const customRail = slots?.rail;
+  const rail = hideRail
+    ? null
+    : customRail !== undefined
+      ? customRail
+      : (
+          <aside
+            data-unsys-canvas-sidebar
+            data-unsys-canvas-rail
+            data-unsys-canvas-rail-collapsed={railCollapsed ? "true" : "false"}
+            className={`flex min-h-0 shrink-0 flex-col overflow-y-auto border-r border-white/20 bg-black ${
+              railCollapsed ? "w-12 items-center pb-2 pt-1" : "w-64"
+            }`}
+            style={{
+              ...cssVars,
+              backgroundImage: resolvedStyle.backgroundImage
+                ? "var(--unsys-canvas-sidebar-wash)"
+                : undefined,
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+            }}
+          >
+            {railCollapsed ? null : slots?.topic}
+            {slots?.commands ?? (
+              <CanvasCommandRail collapsed={railCollapsed} dictateListening={boardProps.dictateListening} />
+            )}
+            {railCollapsed ? null : slots?.footer}
+            <div
+              data-unsys-canvas-rail-actions
+              className={
+                railCollapsed
+                  ? "mt-auto flex w-full flex-col items-center gap-0.5 px-1 pb-0.5 pt-1"
+                  : "mt-auto flex w-full shrink-0 flex-col border-t border-white/20"
+              }
+            >
+              {onRailCollapsedChange ? (
+                <button
+                  type="button"
+                  data-unsys-canvas-rail-toggle
+                  aria-pressed={railCollapsed}
+                  aria-label={railCollapsed ? "Expand sidebar" : "Minimize sidebar"}
+                  title={railCollapsed ? "Expand sidebar" : "Minimize sidebar"}
+                  onClick={() => onRailCollapsedChange(!railCollapsed)}
+                  className="flex w-full shrink-0 items-center gap-2 border-b border-white/20 px-3 py-2 text-left font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white/80 hover:text-white"
+                >
+                  {railCollapsed ? "▸" : <span>Minimize</span>}
+                </button>
+              ) : null}
+              {slots?.actions}
+            </div>
+          </aside>
+        );
+
+  return (
+    <CanvasCommandBridgeProvider>
+      <ExtraCommandsProvider commands={commands}>
+        <div
+          data-unsys-canvas
+          className={`flex h-full min-h-0 w-full overflow-hidden bg-black text-white ${className ?? ""}`}
+          style={cssVars}
+        >
+          {rail}
+          <main className="min-h-0 min-w-0 flex-1">
+            <ExcalidrawCanvas
+              {...boardProps}
+              boardId={boardId ?? "unsys-canvas"}
+              initialSceneData={scene ?? initialScene ?? null}
+              onSceneChange={onSceneChange}
+              onEvent={onEvent ?? onCanvasEvents}
+              onAsk={onAsk}
+              style={resolvedStyle}
+              extraCommands={commands}
+              liveCanvasChrome
+            />
+          </main>
+        </div>
+      </ExtraCommandsProvider>
+    </CanvasCommandBridgeProvider>
+  );
+}
+
+export function assertOnAsk(onAsk: unknown): asserts onAsk is UnsysCanvasProps["onAsk"] {
+  if (typeof onAsk !== "function") {
+    throw new Error("UnsysCanvas requires an onAsk handler; the package does not call any LLM.");
+  }
+}

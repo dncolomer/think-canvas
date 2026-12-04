@@ -1,0 +1,1175 @@
+"use client";
+
+import {
+  useRef,
+  useCallback,
+  useState,
+  useEffect,
+} from "react";
+import { useI18n } from "@/lib/i18n";
+import type { MarkMode } from "@/lib/session-marks";
+import { bindUnsysCanvasSurfaceEditorEvents, bindUnsysCanvasSurfaceWheelZoom } from "@/lib/session-compact-window";
+import { UNSYS_CANVAS_TIMER_RESET_LOADING_MS } from "@/lib/work-canvas/work-canvas-timer";
+import {
+  unsysCanvasCommandByShortcut,
+  unsysCanvasCommandShortcutKeyFromEvent,
+  type UnsysCanvasHostCommand,
+} from "@/lib/work-canvas/work-canvas-commands";
+import { CanvasPromptBar } from "@/components/excalidraw-canvas/canvas-prompt-bar";
+import {
+  usePublishCanvasEvents,
+  useCanvasBranchSlot,
+  useCanvasPolicyInferences,
+  useCanvasPolicySuggestion,
+} from "@/components/session-view/session-policy-context";
+import {
+  openBranchQuestions as questionsFromBranch,
+  type CanvasBranchModel,
+} from "@/lib/session-branch-model";
+import { CanvasSubmitBar } from "@/components/excalidraw-canvas/canvas-submit-bar";
+import { CanvasThinkingChips } from "@/components/excalidraw-canvas/canvas-thinking-chips";
+import {
+  UnsysExcalidrawErrorBoundary,
+  UnsysExcalidrawMount,
+} from "@/components/excalidraw-canvas/work-canvas-excalidraw-mount";
+import { openCanvasScene, sanitizeSceneData } from "@/components/excalidraw-canvas/sanitize-scene";
+import {
+  acknowledgeUnsysCanvasXaiNotes,
+  UNSYS_CANVAS_PROMPT_BAR_FALLBACK_WIDTH,
+  UNSYS_CANVAS_PROMPT_BAR_TOOLBAR_SELECTOR,
+  unsysCanvasPromptBarWidth,
+  unsysCanvasPromptMode,
+  unsysCanvasSlashBarOpen,
+  unsysCanvasSlashKeyOpensBar,
+  unsysCanvasEmptyNearbyOriginWithReserved,
+  unsysCanvasCenterScroll,
+  unsysCanvasContentBounds,
+  UNSYS_CANVAS_STROKE_COLOR,
+  unsysCanvasHasLiveElements,
+  unsysCanvasRestyleChromeInk,
+  unsysCanvasLiveVersionSignature,
+  unsysCanvasPersistSignature,
+  unsysCanvasShouldRestoreEmptyBoard,
+  unsysCanvasThinkingOverlayStyle,
+  unsysCanvasZoomAtPoint,
+  unsysCanvasZoomValue,
+  unsysCanvasPointerNextTool,
+  unsysCanvasPointerToolActive,
+  unsysCanvasMergeFiles,
+  pasteUnsysCanvasElements,
+  type UnsysCanvasAskKind,
+  type UnsysCanvasElement,
+  type UnsysCanvasFiles,
+  type UnsysCanvasScene,
+  type UnsysCanvasSkeleton,
+} from "@/lib/work-canvas/work-canvas";
+import {
+  UnsysCanvasEventCollector,
+  unsysCanvasGestureBusy,
+  type UnsysCanvasEvent,
+} from "@/lib/work-canvas/work-canvas-idle";
+import {
+  commitScene,
+  exportWorkCanvasPngDataUrl,
+  followViewport,
+  liveSceneElements,
+  setLiveActiveTool,
+  type LiveExcalidrawAPI,
+  type LiveExcalidrawAppState,
+} from "@/components/excalidraw-canvas/excalidraw-api";
+import { useWorkCanvasThinking } from "@/components/excalidraw-canvas/use-work-canvas-thinking";
+import { useWorkCanvasCommands } from "@/components/excalidraw-canvas/use-work-canvas-commands";
+import { useWorkCanvasLaser } from "@/components/excalidraw-canvas/use-work-canvas-laser";
+import { useWorkCanvasLatex } from "@/components/excalidraw-canvas/use-work-canvas-latex";
+import { WorkCanvasLatexLayer } from "@/components/excalidraw-canvas/work-canvas-latex-layer";
+import {
+  UNSYS_CANVAS_LIVE_VIEW_BACKGROUND,
+  unsysCanvasWithLiveTransparentFill,
+} from "@/lib/work-canvas/work-canvas-latex";
+import { UnsysLaserToolbarSlot } from "@/components/excalidraw-canvas/laser-toolbar-slot";
+import {
+  parseUnsysCanvasStyle,
+  unsysCanvasBoardExcalidrawChrome,
+  type UnsysCanvasStyle,
+} from "@/lib/canvas-style";
+import "@excalidraw/excalidraw/index.css";
+import "@/styles/excalidraw-theme.css";
+
+export interface ExcalidrawCanvasProps {
+  initialData?: string;
+  initialSceneData?: UnsysCanvasScene | null;
+  onCanvasChange?: (data: string) => void;
+  onSceneChange?: (data: UnsysCanvasScene) => void;
+  onSubmitBoard?: (dataUrl?: string | null) => Promise<void> | void;
+  canSubmitBoard?: boolean;
+  /** Override default "I'm Done Drawing" label (e.g. Project Mode "To solution"). */
+  submitLabel?: string;
+  /** When nonce changes, merge these elements onto the live board via commitScene. */
+  applyElements?: readonly unknown[] | null;
+  applyElementsNonce?: string | number | null;
+  /** Binary files for applyElements (image fileId). Merged into the live board. */
+  applyFiles?: UnsysCanvasFiles | null;
+  /** Ids to drop before merging applyElements (loading-placeholder replace). */
+  applyRemoveElementIds?: readonly string[] | null;
+  /** On open, center these marks (`customData.focusRole`) instead of the whole board. */
+  openFocusRole?: string | null;
+  /** When false, merging elements does not pan the camera. */
+  scrollAppliedElements?: boolean;
+  /** Classified Work-canvas event (draw/move/rotate/delete/Commands/board prompt). */
+  onEvent?: (events: UnsysCanvasEvent[]) => void;
+  onAsk: (input: {
+    prompt: string;
+    selectedElements: UnsysCanvasElement[];
+    scene: UnsysCanvasScene;
+    kind?: UnsysCanvasAskKind;
+  }) => Promise<{
+    text: string;
+    elements?: UnsysCanvasSkeleton[] | null;
+    origin?: { x?: number; y?: number } | null;
+    raw?: string | null;
+  }>;
+  /** Remounts the board when this identity changes. */
+  boardId?: string | null;
+  /** Ask/XAI in-flight (Verify wait, Learn send) — same overlay chip as ask-about-selection. */
+  askBusy?: boolean;
+  /**
+   * Purity clock. Canvas chunk load and an in-flight XAI reply are waits,
+   * not learner silence. Omitted on surfaces that do not score silence.
+   */
+  onLearnerWaitChange?: (wait: { canvasLoading: boolean; waitingForAskReply: boolean }) => void;
+  /**
+   * Live speech-bar text. Pass it (even when empty) to show Dictate.
+   * Omit it on boards with no microphone. Speech after the click is written
+   * onto the canvas as it arrives.
+   */
+  dictateTranscript?: string;
+  /** True while the microphone is live. Do/run uses this to stop dictate. */
+  dictateListening?: boolean;
+  /** Live think-aloud text without re-rendering the board on every speech tick. */
+  getLiveTranscript?: () => string;
+  /**
+   * Fires when Dictate is turned on or off. Omitted callers keep the
+   * existing transcript feed and do not start a recognizer from this button.
+   */
+  onDictateActive?: (active: boolean) => void;
+  /** When nonce changes, replace the live board (timer expiry reset). */
+  replaceScene?: UnsysCanvasScene | null;
+  replaceSceneNonce?: string | number | null;
+  /** Read-only board (Scout thank-you / frozen canvas). */
+  viewModeEnabled?: boolean;
+  /**
+   * Calibrate, Learn, or Verify. The four buttons are the work.
+   * Omit on boards that are not one of those sessions.
+   */
+  markMode?: MarkMode;
+  markQuestions?: readonly { id?: string | null; text?: string | null }[];
+  /** Session and chapter. Growing questions inside one key keeps the presses. */
+  markListKey?: string | null;
+  /** Host style tokens and board chrome. Missing fields use package defaults. */
+  style?: UnsysCanvasStyle | null;
+  sidebarStyle?: UnsysCanvasStyle | null;
+  /** Always apply fill, ink, zen, and grid (preview / authoring). */
+  liveCanvasChrome?: boolean;
+  extraCommands?: readonly UnsysCanvasHostCommand[];
+}
+
+/**
+ * Shared Learn/Verify work board. Hosts must not fork this — both surfaces
+ * mount `WorkCanvas` so Commands, the board prompt, thinking overlay,
+ * XAI apply, and center-on-open stay one implementation.
+ */
+export function ExcalidrawCanvas({
+  initialSceneData,
+  onCanvasChange,
+  onSceneChange,
+  onSubmitBoard,
+  canSubmitBoard = true,
+  submitLabel,
+  applyElements = null,
+  applyElementsNonce = null,
+  applyFiles = null,
+  applyRemoveElementIds = null,
+  openFocusRole = null,
+  scrollAppliedElements = true,
+  onEvent,
+  onAsk,
+  boardId = null,
+  askBusy = false,
+  onLearnerWaitChange,
+  dictateTranscript,
+  dictateListening = false,
+  getLiveTranscript,
+  onDictateActive,
+  replaceScene = null,
+  replaceSceneNonce = null,
+  viewModeEnabled = false,
+  markMode = null,
+  markQuestions,
+  markListKey = null,
+  sidebarStyle: sidebarStyleProp,
+  style: styleProp,
+  liveCanvasChrome = false,
+  extraCommands = [],
+}: ExcalidrawCanvasProps) {
+  if (typeof onAsk !== "function") {
+    throw new Error("UnsysCanvas requires an onAsk handler; the package does not call any LLM.");
+  }
+  const { t } = useI18n();
+  const submitButtonLabel = submitLabel || t("whiteboard.submitBoard");
+  const sidebarStyle = parseUnsysCanvasStyle(styleProp ?? sidebarStyleProp);
+  const canvasChrome = unsysCanvasBoardExcalidrawChrome(sidebarStyle.canvas);
+  const canvasChromeRef = useRef(canvasChrome);
+  canvasChromeRef.current = canvasChrome;
+  const liveStrokeRef = useRef(canvasChrome.currentItemStrokeColor);
+  const excalidrawAPIRef = useRef<LiveExcalidrawAPI | null>(null);
+  const canvasHostRef = useRef<HTMLDivElement>(null);
+  const [isSubmittingBoard, setIsSubmittingBoard] = useState(false);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [canvasApiReady, setCanvasApiReady] = useState(false);
+  const [commandText, setCommandText] = useState("");
+  const [slashBarOpen, setSlashBarOpen] = useState(false);
+  const commandInputRef = useRef<HTMLInputElement>(null);
+
+  const selectionWasActiveRef = useRef(false);
+  const [askInFlight, setAskInFlight] = useState(0);
+  const lastReplaceNonceRef = useRef<string | number | null>(null);
+  const [canvasSelectionActive, setCanvasSelectionActive] = useState(false);
+  const [, setAutoLayoutEnabled] = useState(false);
+  const [laserToolActive, setLaserToolActive] = useState(false);
+  const toggleLaserTool = useCallback(() => {
+    setLiveActiveTool(excalidrawAPIRef.current, unsysCanvasPointerNextTool(laserToolActive));
+  }, [laserToolActive]);
+  const harnessSuggestion = useCanvasPolicySuggestion();
+  const harnessInferences = useCanvasPolicyInferences();
+  const harnessSuggestionRef = useRef(harnessSuggestion);
+  const harnessInferencesRef = useRef(harnessInferences);
+  harnessSuggestionRef.current = harnessSuggestion;
+  harnessInferencesRef.current = harnessInferences;
+  const markModeRef = useRef(markMode);
+  markModeRef.current = markMode;
+  const sessionBranchSlot = useCanvasBranchSlot();
+  const sessionBranchRef = useRef<CanvasBranchModel | null>(null);
+  sessionBranchRef.current = sessionBranchSlot?.status === "ready" ? sessionBranchSlot.model : null;
+  const branchQuestions = questionsFromBranch(sessionBranchRef.current);
+  const markQuestionsForBar =
+    branchQuestions.length > 0 ? branchQuestions : markQuestions;
+  const [promptBarWidth, setPromptBarWidth] = useState(UNSYS_CANVAS_PROMPT_BAR_FALLBACK_WIDTH);
+  const [promptHost, setPromptHost] = useState({ width: 0, height: 0 });
+  const onAskRef = useRef(onAsk);
+  const askInFlightRef = useRef(0);
+  const applyingRemoteRef = useRef(false);
+
+  const sceneDataRef = useRef<UnsysCanvasScene | null>(null);
+  const initialSceneDataRef = useRef(
+    unsysCanvasWithLiveTransparentFill(
+      openCanvasScene(initialSceneData, !openFocusRole, canvasChrome),
+    ),
+  );
+  const onSceneChangeRef = useRef(onSceneChange);
+  const onCanvasChangeRef = useRef(onCanvasChange);
+  onCanvasChangeRef.current = onCanvasChange;
+  const onEventRef = useRef(onEvent);
+  const publishSessionProof = usePublishCanvasEvents();
+  const publishSessionProofRef = useRef(publishSessionProof);
+  publishSessionProofRef.current = publishSessionProof;
+  const emitCanvasEventsRef = useRef<(powEvents: UnsysCanvasEvent[]) => void>(() => {});
+  emitCanvasEventsRef.current = (powEvents) => {
+    if (!powEvents.length) return;
+    onEventRef.current?.(powEvents);
+    publishSessionProofRef.current(powEvents);
+  };
+  const canvasEventCollectorRef = useRef(new UnsysCanvasEventCollector({ batchMs: 32 }));
+  const lastApplyNonceRef = useRef<string | number | null>(null);
+  const pendingApplyRef = useRef<{
+    nonce: string | number;
+    elements: readonly unknown[];
+    files: UnsysCanvasFiles;
+    removeIds: readonly string[];
+  } | null>(null);
+  const exportTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const scenePersistTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const isExportingRef = useRef(false);
+  const lastPersistedSceneJsonRef = useRef("");
+  const lastPersistedSignatureRef = useRef("");
+  const lastPngExportSignatureRef = useRef("");
+  const userClearedRef = useRef(false);
+  const centeredOnOpenRef = useRef(false);
+  const openFocusRoleRef = useRef(openFocusRole);
+  openFocusRoleRef.current = openFocusRole;
+  const scrollAppliedElementsRef = useRef(scrollAppliedElements);
+  scrollAppliedElementsRef.current = scrollAppliedElements;
+  const centerRafRef = useRef(0);
+  const centerTriesRef = useRef(0);
+  const focusHoldUntilRef = useRef(0);
+
+  const scheduleCenterOnOpen = useCallback(() => {
+    if (centeredOnOpenRef.current) return;
+    centerTriesRef.current = 0;
+    if (centerRafRef.current) cancelAnimationFrame(centerRafRef.current);
+    const run = () => {
+      centerRafRef.current = 0;
+      const api = excalidrawAPIRef.current;
+      if (!api) return;
+      const elements = (api.getSceneElements() ?? []).filter((el) => !el.isDeleted);
+      const appState = api.getAppState() ?? {};
+      const width = Number(appState.width);
+      const height = Number(appState.height);
+      const viewportReady =
+        elements.length > 0 &&
+        Number.isFinite(width) &&
+        width > 0 &&
+        Number.isFinite(height) &&
+        height > 0;
+      if (!viewportReady) {
+        if (centerTriesRef.current < 24) {
+          centerTriesRef.current += 1;
+          centerRafRef.current = requestAnimationFrame(run);
+        }
+        return;
+      }
+      if (typeof api.refresh === "function") {
+        try {
+          api.refresh();
+        } catch {
+          /* layout may not be ready */
+        }
+      }
+      const role = openFocusRoleRef.current;
+      const focused = role
+        ? elements.filter((el) => el.customData?.focusRole === role)
+        : [];
+      if (role && !focused.length) {
+        if (centerTriesRef.current < 40) {
+          centerTriesRef.current += 1;
+          centerRafRef.current = requestAnimationFrame(run);
+        }
+        return;
+      }
+      if (focused.length) {
+        const bounds = unsysCanvasContentBounds(focused);
+        const scroll = unsysCanvasCenterScroll(bounds, { width, height, zoom: { value: 1 } });
+        if (scroll) {
+          const offsetLeft = Number(appState.offsetLeft) || 0;
+          const offsetTop = Number(appState.offsetTop) || 0;
+          try {
+            commitScene(
+              api,
+              {
+                appState: {
+                  zoom: { value: 1 },
+                  scrollX: scroll.scrollX - offsetLeft,
+                  scrollY: scroll.scrollY - offsetTop,
+                },
+              },
+              { remote: false },
+            );
+          } catch {
+            followViewport(api, focused);
+          }
+        } else {
+          followViewport(api, focused);
+        }
+        if (!focusHoldUntilRef.current) focusHoldUntilRef.current = performance.now() + 900;
+        if (performance.now() < focusHoldUntilRef.current) {
+          centerRafRef.current = requestAnimationFrame(run);
+          return;
+        }
+      } else {
+        followViewport(api, elements);
+      }
+      centeredOnOpenRef.current = true;
+    };
+    centerRafRef.current = requestAnimationFrame(() => {
+      centerRafRef.current = requestAnimationFrame(run);
+    });
+  }, []);
+
+  const canvasHostOrigin = useCallback(() => {
+    const host = canvasHostRef.current;
+    if (!host) return { left: 0, top: 0, width: 0, height: 0 };
+    const rect = host.getBoundingClientRect();
+    return {
+      left: rect.left,
+      top: rect.top,
+      width: host.clientWidth,
+      height: host.clientHeight,
+    };
+  }, []);
+
+  const flushPendingApply = useCallback(() => {
+    const api = excalidrawAPIRef.current;
+    const pending = pendingApplyRef.current;
+    if (!api) return;
+    const initial = initialSceneDataRef.current;
+    const live = liveSceneElements(api);
+    const liveCount = live.filter((el) => !el.isDeleted).length;
+    if (
+      unsysCanvasShouldRestoreEmptyBoard({
+        liveNonDeletedCount: liveCount,
+        initialHasLive: unsysCanvasHasLiveElements(initial),
+        userCleared: userClearedRef.current || live.some((el) => el.isDeleted),
+      })
+    ) {
+      commitScene(
+        api,
+        { elements: initial.elements, files: initial.files },
+        { applyingRemote: applyingRemoteRef },
+      );
+    }
+    if (!pending || pending.nonce === lastApplyNonceRef.current) {
+      pendingApplyRef.current = null;
+      scheduleCenterOnOpen();
+      return;
+    }
+    lastApplyNonceRef.current = pending.nonce;
+    pendingApplyRef.current = null;
+    const incoming = (pending.elements ?? []).filter(
+      (el): el is UnsysCanvasElement => Boolean(el && typeof el === "object"),
+    );
+    const removeIds = new Set(pending.removeIds ?? []);
+    const existing = (api.getSceneElements() ?? []).filter((el) => !el?.id || !removeIds.has(el.id));
+    const existingIds = new Set(existing.map((el) => el.id));
+    const toAdd = incoming.filter((el) => el && typeof el === "object" && !existingIds.has(el.id));
+    const files = unsysCanvasMergeFiles(api.getFiles(), pending.files);
+    const hasIncomingFiles = Object.keys(pending.files || {}).length > 0;
+    if (!toAdd.length && !removeIds.size && !hasIncomingFiles) {
+      scheduleCenterOnOpen();
+      return;
+    }
+    const merged = pasteUnsysCanvasElements({
+      existing,
+      incoming: toAdd,
+    });
+    const addedIds = new Set(toAdd.map((el) => el.id).filter(Boolean));
+    const added = merged.filter((el) => addedIds.has(el.id) && !el.isDeleted);
+    const shouldScroll = Boolean(added.length && scrollAppliedElementsRef.current);
+    commitScene(
+      api,
+      {
+        elements: merged,
+        appState: { selectedElementIds: {} },
+        files,
+      },
+      { applyingRemote: applyingRemoteRef },
+    );
+    if (shouldScroll) {
+      followViewport(api, added);
+    } else {
+      scheduleCenterOnOpen();
+    }
+  }, [scheduleCenterOnOpen]);
+
+  const syncPromptBarPlacement = useCallback(() => {
+    const host = canvasHostRef.current;
+    if (!host) return;
+    const toolbar = host.querySelector(UNSYS_CANVAS_PROMPT_BAR_TOOLBAR_SELECTOR);
+    const hostRect = host.getBoundingClientRect();
+    const toolbarRect = toolbar?.getBoundingClientRect();
+    const width = unsysCanvasPromptBarWidth(
+      toolbarRect ? { width: toolbarRect.width } : null,
+    );
+    const hostWidth = Math.round(hostRect.width);
+    const hostHeight = Math.round(hostRect.height);
+    setPromptBarWidth((prev) => (prev === width ? prev : width));
+    setPromptHost((prev) =>
+      prev.width === hostWidth && prev.height === hostHeight ? prev : { width: hostWidth, height: hostHeight },
+    );
+  }, []);
+
+  const setExcalidrawAPI = useCallback((api: LiveExcalidrawAPI | null) => {
+    excalidrawAPIRef.current = api;
+    if (!api) {
+      setCanvasApiReady(false);
+      return;
+    }
+    setCanvasApiReady(true);
+    flushPendingApply();
+    requestAnimationFrame(() => {
+      syncPromptBarPlacement();
+    });
+  }, [flushPendingApply, syncPromptBarPlacement]);
+
+  const sourceSceneRef = useRef(initialSceneData);
+  sourceSceneRef.current = initialSceneData;
+
+  useEffect(() => {
+    const api = excalidrawAPIRef.current;
+    if (!api || !canvasApiReady) return;
+    const chrome = canvasChromeRef.current;
+    const source = sourceSceneRef.current?.appState as
+      | {
+          zenModeEnabled?: unknown;
+          currentItemStrokeColor?: unknown;
+          gridModeEnabled?: unknown;
+        }
+      | undefined;
+    const patch: Record<string, unknown> = {
+      viewBackgroundColor: UNSYS_CANVAS_LIVE_VIEW_BACKGROUND,
+    };
+    if (liveCanvasChrome || typeof source?.zenModeEnabled !== "boolean") {
+      patch.zenModeEnabled = chrome.zenModeEnabled;
+    }
+    if (liveCanvasChrome || typeof source?.gridModeEnabled !== "boolean") {
+      patch.gridModeEnabled = chrome.gridModeEnabled;
+    }
+    if (liveCanvasChrome || !String(source?.currentItemStrokeColor || "").trim()) {
+      patch.currentItemStrokeColor = chrome.currentItemStrokeColor;
+    }
+    if (liveCanvasChrome) {
+      const nextStroke = chrome.currentItemStrokeColor;
+      const current = [...(api.getSceneElements() ?? [])];
+      const restyled = unsysCanvasRestyleChromeInk(
+        current,
+        [liveStrokeRef.current, UNSYS_CANVAS_STROKE_COLOR],
+        nextStroke,
+      );
+      liveStrokeRef.current = nextStroke;
+      if (restyled !== current) {
+        commitScene(
+          api,
+          { elements: restyled, appState: patch },
+          { remote: false },
+        );
+        return;
+      }
+    }
+    api.updateScene({ appState: patch });
+  }, [
+    boardId,
+    canvasApiReady,
+    liveCanvasChrome,
+    sidebarStyle.canvas.background,
+    sidebarStyle.canvas.stroke,
+    sidebarStyle.canvas.zenMode,
+    sidebarStyle.canvas.gridMode,
+  ]);
+
+  useEffect(() => {
+    onSceneChangeRef.current = onSceneChange;
+  }, [onSceneChange]);
+
+  useEffect(() => {
+    onEventRef.current = onEvent;
+  }, [onEvent]);
+
+  useEffect(() => {
+    canvasEventCollectorRef.current.reset(
+      openCanvasScene(initialSceneData, false, canvasChromeRef.current),
+    );
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- initialSceneData applied once per chapterKey
+  }, [boardId]);
+
+  useEffect(() => {
+    onAskRef.current = onAsk;
+  }, [onAsk]);
+
+  const onLearnerWaitChangeRef = useRef(onLearnerWaitChange);
+  useEffect(() => {
+    onLearnerWaitChangeRef.current = onLearnerWaitChange;
+  }, [onLearnerWaitChange]);
+
+  useEffect(() => {
+    onLearnerWaitChangeRef.current?.({
+      canvasLoading: !canvasApiReady,
+      waitingForAskReply: askInFlight > 0 || askBusy,
+    });
+  }, [askInFlight, canvasApiReady, askBusy]);
+
+  useEffect(() => {
+    askInFlightRef.current = askInFlight;
+  }, [askInFlight]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const pending = canvasEventCollectorRef.current.flush();
+      if (pending.length) emitCanvasEventsRef.current(pending);
+    }, 32);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      onLearnerWaitChangeRef.current?.({
+        canvasLoading: true,
+        waitingForAskReply: false,
+      });
+    };
+  }, []);
+
+  const {
+    thinkingChips,
+    thinkingChipsRef,
+    thinkingHostByIdRef,
+    thinkingOverlayBox,
+    thinkingTick,
+    projectThinkingChip,
+    reservedThinkingOrigins,
+    upsertThinkingChip,
+    removeThinkingChip,
+    handleThinkingChipPointerDown,
+    handleThinkingChipPointerMove,
+    handleThinkingChipPointerUp,
+    syncThinkingOverlay,
+  } = useWorkCanvasThinking({
+    apiRef: excalidrawAPIRef,
+    sceneDataRef,
+    canvasHostOrigin,
+    askBusy,
+    askInFlight,
+    isLoaded,
+  });
+
+  const { latexItems, latexHostByIdRef, syncLatexOverlay, placeLatexOverlay } = useWorkCanvasLatex({
+    sceneDataRef,
+    canvasHostOrigin,
+    apiRef: excalidrawAPIRef,
+    applyingRemoteRef,
+    onLatexRender: (items) => {
+      emitCanvasEventsRef.current(
+        canvasEventCollectorRef.current.latex({
+          ids: items.map((item) => item.id),
+          count: items.length,
+        }),
+      );
+    },
+  });
+
+  const syncCanvasSelection = useCallback((appState: LiveExcalidrawAppState) => {
+    const active =
+      Boolean(onAskRef.current) &&
+      unsysCanvasPromptMode(appState?.selectedElementIds ?? {}) === "commands";
+    if (selectionWasActiveRef.current && !active) {
+      setCommandText("");
+      setSlashBarOpen(false);
+    }
+    selectionWasActiveRef.current = active;
+    setCanvasSelectionActive((prev) => (prev === active ? prev : active));
+  }, []);
+
+  const commands = useWorkCanvasCommands({
+    apiRef: excalidrawAPIRef,
+    applyingRemoteRef,
+    canvasEventCollectorRef,
+    emitCanvasEvents: (events) => emitCanvasEventsRef.current(events),
+    onAskRef,
+    thinkingChipsRef,
+    reservedThinkingOrigins,
+    projectThinkingChip,
+    upsertThinkingChip,
+    removeThinkingChip,
+    markModeRef,
+    harnessSuggestionRef,
+    harnessInferencesRef,
+    sessionBranchRef,
+    commandText,
+    setCommandText,
+    setAutoLayoutEnabled,
+    setAskInFlight,
+    askInFlightRef,
+    getLiveTranscript,
+    onDictateActive,
+    extraCommands,
+  });
+  const {
+    selectedCanvasElements,
+    handleQuickAction,
+    handleQuickActionRef,
+    writeDictatedText,
+    submitCommand,
+  } = commands;
+  const { onLaserPointerUpdate } = useWorkCanvasLaser({
+    apiRef: excalidrawAPIRef,
+    handleQuickActionRef,
+    onLaserGesture: (payload) => {
+      emitCanvasEventsRef.current(canvasEventCollectorRef.current.laser(payload));
+    },
+  });
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typingInField =
+        target?.tagName === "INPUT" ||
+        target?.tagName === "TEXTAREA" ||
+        Boolean(target?.isContentEditable);
+      if (typingInField) return;
+      const letter = unsysCanvasCommandShortcutKeyFromEvent(event);
+      const key = String(event.key || "").toLowerCase();
+      const history = (event.metaKey || event.ctrlKey) && key === "z";
+      if (history) {
+        const kind = event.shiftKey ? "redo" : "undo";
+        emitCanvasEventsRef.current(canvasEventCollectorRef.current.history(kind, { key }));
+      }
+      if (letter) {
+        const command = unsysCanvasCommandByShortcut(letter, markModeRef.current, extraCommands);
+        if (command) {
+          event.preventDefault();
+          handleQuickActionRef.current(command.id);
+          return;
+        }
+      }
+      if (
+        !unsysCanvasSlashKeyOpensBar({
+          key: event.key,
+          selectionActive: canvasSelectionActive,
+          typingInField,
+        })
+      ) {
+        return;
+      }
+      event.preventDefault();
+      setSlashBarOpen(true);
+      setCommandText((current) => (current.startsWith("/") ? current : "/"));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [canvasSelectionActive, extraCommands, handleQuickActionRef]);
+
+  useEffect(() => {
+    if (!unsysCanvasSlashBarOpen({
+      selectionActive: canvasSelectionActive,
+      slashIntent: slashBarOpen,
+    })) {
+      return;
+    }
+    commandInputRef.current?.focus();
+  }, [canvasSelectionActive, slashBarOpen]);
+
+  useEffect(() => {
+    if (applyElementsNonce == null || applyElementsNonce === lastApplyNonceRef.current) return;
+    pendingApplyRef.current = {
+      nonce: applyElementsNonce,
+      elements: applyElements ?? [],
+      files: applyFiles ?? {},
+      removeIds: applyRemoveElementIds ?? [],
+    };
+    flushPendingApply();
+  }, [applyElements, applyElementsNonce, applyFiles, applyRemoveElementIds, isLoaded, flushPendingApply]);
+
+  useEffect(() => {
+    if (replaceSceneNonce == null || replaceSceneNonce === lastReplaceNonceRef.current) {
+      return;
+    }
+    lastReplaceNonceRef.current = replaceSceneNonce;
+    const api = excalidrawAPIRef.current;
+    if (!api) return;
+    const turnId = `timer-reset-${String(replaceSceneNonce)}`;
+    const liveElements = [...(api.getSceneElements() ?? [])];
+    const origin = unsysCanvasEmptyNearbyOriginWithReserved({
+      elements: liveElements,
+      reserved: reservedThinkingOrigins(),
+      box: unsysCanvasThinkingOverlayStyle(),
+    });
+    const liveAppState = api.getAppState() ?? {};
+    upsertThinkingChip(projectThinkingChip(turnId, origin, liveAppState));
+    const timer = window.setTimeout(() => {
+      const next = sanitizeSceneData(replaceScene ?? { elements: [], appState: {}, files: {} }, {
+        chrome: canvasChromeRef.current,
+      });
+      commitScene(
+        api,
+        { elements: next.elements, appState: next.appState },
+        { applyingRemote: applyingRemoteRef },
+      );
+      canvasEventCollectorRef.current.syncWithoutEmit({
+        elements: next.elements,
+        appState: api.getAppState() ?? next.appState,
+        files: api.getFiles() ?? next.files,
+      });
+      onSceneChangeRef.current?.(next);
+      removeThinkingChip(turnId);
+    }, UNSYS_CANVAS_TIMER_RESET_LOADING_MS);
+    return () => {
+      window.clearTimeout(timer);
+      removeThinkingChip(turnId);
+    };
+  }, [
+    projectThinkingChip,
+    removeThinkingChip,
+    replaceScene,
+    replaceSceneNonce,
+    reservedThinkingOrigins,
+    upsertThinkingChip,
+  ]);
+
+  useEffect(() => {
+    const next = unsysCanvasWithLiveTransparentFill(
+      openCanvasScene(initialSceneData, true, canvasChromeRef.current),
+    );
+    initialSceneDataRef.current = next;
+    if (unsysCanvasHasLiveElements(initialSceneData)) {
+      userClearedRef.current = false;
+      flushPendingApply();
+    }
+    // boardId remounts the scene. Parent identity churn (pan/speech) must not.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- initialSceneData applied once when api ready
+  }, [boardId, flushPendingApply]);
+
+  const exportToPNG = useCallback(async (): Promise<string | null> => {
+    const api = excalidrawAPIRef.current;
+    if (!api) return null;
+    try {
+      const elements = [...(api.getSceneElements() ?? [])];
+      if (!elements.length) return null;
+      return await exportWorkCanvasPngDataUrl({
+        elements,
+        appState: {
+          ...api.getAppState(),
+          viewBackgroundColor: canvasChromeRef.current.viewBackgroundColor,
+        },
+        files: { ...api.getFiles() },
+      });
+    } catch (err) {
+      console.error("[ExcalidrawCanvas] PNG export failed:", err);
+      return null;
+    }
+  }, []);
+
+  const debouncedExportPNG = useCallback(() => {
+    if (!onCanvasChangeRef.current) return;
+    if (exportTimeoutRef.current) {
+      clearTimeout(exportTimeoutRef.current);
+    }
+    exportTimeoutRef.current = setTimeout(async () => {
+      if (isExportingRef.current) return;
+      isExportingRef.current = true;
+      try {
+        const dataUrl = await exportToPNG();
+        if (dataUrl) {
+          onCanvasChangeRef.current?.(dataUrl);
+        }
+      } finally {
+        isExportingRef.current = false;
+      }
+    }, 500);
+  }, [exportToPNG]);
+
+  const handleChange = useCallback(
+    (
+      elements: readonly UnsysCanvasElement[],
+      appState: LiveExcalidrawAppState,
+      files: UnsysCanvasFiles,
+    ) => {
+      const previous = sceneDataRef.current;
+      const sceneData = sanitizeSceneData(
+        { elements: [...elements], appState, files },
+        { chrome: canvasChromeRef.current },
+      );
+      const prevLive = unsysCanvasHasLiveElements(previous);
+      const nextLive = unsysCanvasHasLiveElements(sceneData);
+      const deletedSnapshot = (sceneData.elements ?? []).some((el) => el.isDeleted);
+      if (!applyingRemoteRef.current && prevLive && !nextLive && deletedSnapshot) {
+        userClearedRef.current = true;
+        initialSceneDataRef.current = sceneData;
+      } else if (nextLive) {
+        userClearedRef.current = false;
+      }
+      sceneDataRef.current = sceneData ?? null;
+      let remoteWrite = applyingRemoteRef.current;
+      if (!remoteWrite) {
+        const acked = acknowledgeUnsysCanvasXaiNotes(
+          sceneData.elements,
+          appState?.selectedElementIds ?? {},
+        );
+        if (acked.changed) {
+          commitScene(
+            excalidrawAPIRef.current,
+            { elements: acked.elements },
+            { applyingRemote: applyingRemoteRef },
+          );
+          sceneData.elements = acked.elements;
+          sceneDataRef.current = sceneData;
+          remoteWrite = true;
+        }
+      }
+      if (remoteWrite) {
+        canvasEventCollectorRef.current.syncWithoutEmit(sceneData);
+      } else {
+        const powEvents = canvasEventCollectorRef.current.observeScene(sceneData, {
+          gestureBusy: unsysCanvasGestureBusy(appState),
+        });
+        emitCanvasEventsRef.current(powEvents);
+      }
+      if (scenePersistTimeoutRef.current) clearTimeout(scenePersistTimeoutRef.current);
+      scenePersistTimeoutRef.current = setTimeout(() => {
+        if (!sceneData) return;
+        const persistSig = unsysCanvasPersistSignature(sceneData);
+        if (persistSig === lastPersistedSignatureRef.current) return;
+        lastPersistedSignatureRef.current = persistSig;
+        const json = JSON.stringify(sceneData);
+        if (json === lastPersistedSceneJsonRef.current) return;
+        lastPersistedSceneJsonRef.current = json;
+        onSceneChangeRef.current?.(sceneData);
+      }, 250);
+      const exportSig = unsysCanvasLiveVersionSignature(sceneData.elements);
+      if (exportSig !== lastPngExportSignatureRef.current) {
+        lastPngExportSignatureRef.current = exportSig;
+        debouncedExportPNG();
+      }
+      syncCanvasSelection(appState);
+      syncThinkingOverlay(appState);
+      syncLatexOverlay(appState);
+      const laserOn = unsysCanvasPointerToolActive(appState.activeTool);
+      setLaserToolActive((prev) => (prev === laserOn ? prev : laserOn));
+    },
+    [debouncedExportPNG, syncCanvasSelection, syncLatexOverlay, syncThinkingOverlay],
+  );
+
+  const handlePointerUpdate = useCallback(
+    (payload: {
+      pointer: { x: number; y: number; tool: "pointer" | "laser" };
+      button: "up" | "down";
+    }) => {
+      onLaserPointerUpdate(payload);
+      const api = excalidrawAPIRef.current;
+      if (payload.button === "down" && api) {
+        syncCanvasSelection(api.getAppState?.() ?? {});
+        canvasEventCollectorRef.current.markGestureBusy(true);
+      } else if (payload.button === "up") {
+        const scene = sanitizeSceneData(
+          {
+            elements: [...(api?.getSceneElements() ?? [])],
+            appState: api?.getAppState() ?? {},
+            files: api?.getFiles() ?? {},
+          },
+          { chrome: canvasChromeRef.current },
+        );
+        const powEvents = canvasEventCollectorRef.current.observeScene(scene, {
+          gestureBusy: false,
+        });
+        emitCanvasEventsRef.current(powEvents);
+      }
+    },
+    [onLaserPointerUpdate, syncCanvasSelection],
+  );
+
+  const handleSubmitBoard = useCallback(async () => {
+    if (!onSubmitBoard || isSubmittingBoard || !canSubmitBoard) return;
+    setIsSubmittingBoard(true);
+    try {
+      let dataUrl: string | null = null;
+      if (onCanvasChange) {
+        dataUrl = await exportToPNG();
+        if (dataUrl) {
+          onCanvasChange(dataUrl);
+        }
+      }
+      await onSubmitBoard(dataUrl);
+    } finally {
+      setIsSubmittingBoard(false);
+    }
+  }, [onSubmitBoard, isSubmittingBoard, canSubmitBoard, onCanvasChange, exportToPNG]);
+
+  useEffect(() => {
+    return () => {
+      if (exportTimeoutRef.current) {
+        clearTimeout(exportTimeoutRef.current);
+      }
+      if (scenePersistTimeoutRef.current) {
+        clearTimeout(scenePersistTimeoutRef.current);
+      }
+      if (centerRafRef.current) {
+        cancelAnimationFrame(centerRafRef.current);
+        centerRafRef.current = 0;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    setIsLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    const host = canvasHostRef.current;
+    if (!host || typeof ResizeObserver === "undefined") {
+      syncPromptBarPlacement();
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      syncPromptBarPlacement();
+    });
+    observer.observe(host);
+    const toolbar = host.querySelector(UNSYS_CANVAS_PROMPT_BAR_TOOLBAR_SELECTOR);
+    if (toolbar) observer.observe(toolbar);
+    const raf = requestAnimationFrame(() => {
+      syncPromptBarPlacement();
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+    };
+  }, [isLoaded, syncPromptBarPlacement]);
+
+  useEffect(() => {
+    const host = canvasHostRef.current;
+    const refreshSurface = () => {
+      const api = excalidrawAPIRef.current;
+      if (api && typeof api.refresh === "function") {
+        api.refresh();
+      }
+      if (!centeredOnOpenRef.current) {
+        scheduleCenterOnOpen();
+      }
+      syncPromptBarPlacement();
+      if (api) {
+        const appState = api.getAppState() ?? {};
+        syncCanvasSelection(appState);
+        syncThinkingOverlay(appState);
+        syncLatexOverlay(appState);
+      }
+    };
+    const unbind = bindUnsysCanvasSurfaceEditorEvents(host, refreshSurface);
+    const unbindZoom = bindUnsysCanvasSurfaceWheelZoom(host, (input) => {
+      const api = excalidrawAPIRef.current;
+      if (!api) return;
+      const appState = api.getAppState() ?? {};
+      const next = unsysCanvasZoomAtPoint({
+        zoom: unsysCanvasZoomValue(appState),
+        scrollX: Number(appState.scrollX) || 0,
+        scrollY: Number(appState.scrollY) || 0,
+        offsetLeft: Number(appState.offsetLeft) || 0,
+        offsetTop: Number(appState.offsetTop) || 0,
+        viewportX: input.clientX,
+        viewportY: input.clientY,
+        deltaY: input.deltaY,
+      });
+      try {
+        commitScene(
+          api,
+          {
+            appState: {
+              zoom: { value: next.zoom },
+              scrollX: next.scrollX,
+              scrollY: next.scrollY,
+            },
+          },
+          { remote: false },
+        );
+      } catch (err) {
+        console.error("[ExcalidrawCanvas] zoom failed:", err);
+      }
+    });
+    refreshSurface();
+    return () => {
+      unbind();
+      unbindZoom();
+    };
+  }, [isLoaded, scheduleCenterOnOpen, syncCanvasSelection, syncLatexOverlay, syncPromptBarPlacement, syncThinkingOverlay]);
+
+  if (
+    !excalidrawAPIRef.current &&
+    unsysCanvasHasLiveElements(initialSceneData)
+  ) {
+    initialSceneDataRef.current = unsysCanvasWithLiveTransparentFill(
+      openCanvasScene(
+        initialSceneData,
+        !openFocusRole,
+        canvasChromeRef.current,
+      ),
+    );
+  }
+
+  return (
+    <div
+      className="flex h-full flex-col overflow-hidden rounded-none"
+      style={{ backgroundColor: sidebarStyle.canvas.background }}
+    >
+      {onSubmitBoard ? (
+        <CanvasSubmitBar
+          t={t}
+          handleSubmitBoard={handleSubmitBoard}
+          isSubmittingBoard={isSubmittingBoard}
+          canSubmitBoard={canSubmitBoard}
+          submitButtonLabel={submitButtonLabel}
+        />
+      ) : null}
+
+      <div
+        ref={canvasHostRef}
+        className="relative min-h-0 flex-1"
+        data-unsys-canvas-host
+        style={{ backgroundColor: sidebarStyle.canvas.background }}
+      >
+        {isLoaded && (
+          <UnsysExcalidrawErrorBoundary>
+            <UnsysExcalidrawMount
+              onApi={setExcalidrawAPI}
+              onChange={handleChange}
+              onPointerUpdate={handlePointerUpdate}
+              initialData={initialSceneDataRef.current}
+              viewModeEnabled={viewModeEnabled}
+            />
+          </UnsysExcalidrawErrorBoundary>
+        )}
+        <UnsysLaserToolbarSlot
+          hostRef={canvasHostRef}
+          apiRef={excalidrawAPIRef}
+          active={laserToolActive}
+          onToggle={toggleLaserTool}
+        />
+        <WorkCanvasLatexLayer
+          items={latexItems}
+          hostByIdRef={latexHostByIdRef}
+          hostRef={canvasHostRef}
+          boardReady={isLoaded}
+          onNodesReady={placeLatexOverlay}
+        />
+        <CanvasThinkingChips
+          thinkingChips={thinkingChips}
+          thinkingHostByIdRef={thinkingHostByIdRef}
+          thinkingOverlayBox={thinkingOverlayBox}
+          thinkingTick={thinkingTick}
+          onChipPointerDown={handleThinkingChipPointerDown}
+          onChipPointerMove={handleThinkingChipPointerMove}
+          onChipPointerUp={handleThinkingChipPointerUp}
+        />
+        {(
+          <CanvasPromptBar
+            askInFlight={askInFlight}
+            canvasSelectionActive={canvasSelectionActive}
+            promptBarWidth={promptBarWidth}
+            hostWidth={promptHost.width}
+            hostHeight={promptHost.height}
+            submitCommand={submitCommand}
+            slashBarOpen={slashBarOpen}
+            commandText={commandText}
+            setCommandText={setCommandText}
+            handleQuickAction={handleQuickAction}
+            commandInputRef={commandInputRef}
+            dictateTranscript={dictateTranscript}
+            dictateListening={dictateListening}
+            getLiveTranscript={getLiveTranscript}
+            viewModeEnabled={viewModeEnabled}
+            writeDictatedText={writeDictatedText}
+            pointerActive={laserToolActive}
+            onTogglePointer={toggleLaserTool}
+            onDictateActive={onDictateActive}
+            selectedCanvasElements={selectedCanvasElements}
+            markMode={markMode}
+            markQuestions={markQuestionsForBar}
+            markListKey={markListKey}
+            selectedMarkTexts={selectedCanvasElements()
+              .map((element) => element.text || "")
+              .filter((text) => text.trim())}
+            markSpeech={dictateTranscript || ""}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Learn/Verify work board — same component, same features. Required props
+ * keep Commands, the board prompt, Ask thinking, and XAI apply on.
+ */
+export type WorkCanvasProps = ExcalidrawCanvasProps & {
+  boardId: string;
+  onSceneChange: NonNullable<ExcalidrawCanvasProps["onSceneChange"]>;
+  onAsk: NonNullable<ExcalidrawCanvasProps["onAsk"]>;
+};
+
+export function WorkCanvas(props: WorkCanvasProps) {
+  return <ExcalidrawCanvas {...props} />;
+}
