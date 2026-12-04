@@ -1,11 +1,20 @@
 # unsys-canvas
 
-React package: think on an Excalidraw board with a **host-supplied** LLM (`onAsk`). See the repository README for the public API, event types, and install spec.
-
-npm cannot install this folder via `github:…#ref:subdir` (that syntax is pnpm/yarn). From a clone:
+MIT React package: think on an Excalidraw board with a **host-supplied** LLM (`onAsk`). Published as [`unsys-canvas`](https://www.npmjs.com/package/unsys-canvas) (currently 0.1.1).
 
 ```bash
-npm install ./packages/unsys-canvas
+npm install unsys-canvas
 ```
 
-or `npm pack` in this directory and install the `.tgz`.
+Peer dependencies: `react`, `react-dom`, and `@excalidraw/excalidraw@0.18.0-c0a0ca3`.
+
+```ts
+import { UnsysCanvas } from "unsys-canvas";
+import "unsys-canvas/styles.css";
+```
+
+The package emits raw board changes and takes only a `style` prop for theming. It has no default LLM and knows nothing about proof of work or embeddings. See the [repository README](https://github.com/dncolomer/unsys-canvas) for the public API, event types, and demo.
+
+## License
+
+MIT

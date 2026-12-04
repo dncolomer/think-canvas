@@ -1,40 +1,17 @@
 # Unsys Canvas
 
-MIT open-source **React package** for thinking on an [Excalidraw](https://docs.excalidraw.com/) board with an LLM behind it, plus a public demo on GitHub Pages.
+MIT **React package** (`unsys-canvas` on npm, currently 0.1.1) for thinking on an [Excalidraw](https://docs.excalidraw.com/) board, plus a public demo on GitHub Pages.
 
-The package knows nothing about Uncertain Systems sessions, proof of work, auth, Supabase, orgs, or any embeddings service. Every host supplies its own model connection through **`onAsk`**.
+The package draws the board, holds the scene, shows the sidebar, and runs commands. It emits raw, detailed board changes. Every host supplies its own model connection through **`onAsk`**; there is no default LLM. Theming is a `style` prop only (CSS variables `--unsys-canvas-sidebar-*`). The package knows nothing about Uncertain Systems sessions, proof of work, the uncertainty model, or the embeddings service.
 
 - Package: [`packages/unsys-canvas`](packages/unsys-canvas)
 - Demo: [`apps/demo`](apps/demo)
-- Live directory: [https://dncolomer.github.io/unsys-canvas/](https://dncolomer.github.io/unsys-canvas/)
+- Live demo: [https://dncolomer.github.io/unsys-canvas/](https://dncolomer.github.io/unsys-canvas/)
 
-## Install the package
-
-This repo is not published to npm. The library lives in `packages/unsys-canvas` (`prepare` builds `dist/`).
-
-**npm does not support** git subdirectory specs (`github:user/repo#ref:subdir`). That form installs the **repo root** (and `npm` warns `ignoring unknown key "main"`). Use one of these instead:
-
-**npm** — clone, then install the folder (or a packed tarball):
+## Install
 
 ```bash
-git clone https://github.com/dncolomer/unsys-canvas.git
-cd unsys-canvas
-npm install
-npm install ./packages/unsys-canvas
-# or, from another app:
-# npm install /path/to/unsys-canvas/packages/unsys-canvas
-```
-
-```bash
-cd packages/unsys-canvas && npm pack
-npm install ./unsys-canvas-0.1.0.tgz
-```
-
-**pnpm / yarn** — subdirectory git install:
-
-```bash
-pnpm add github:dncolomer/unsys-canvas#main:packages/unsys-canvas
-# yarn: "unsys-canvas": "dncolomer/unsys-canvas#main:packages/unsys-canvas"
+npm install unsys-canvas
 ```
 
 Peer dependencies (install these in the host app): `react`, `react-dom`, and `@excalidraw/excalidraw@0.18.0-c0a0ca3`.
@@ -53,10 +30,10 @@ Server-safe scene helpers, prompt builders, and the event collector live at `uns
 | Prop | Required | What it does |
 | --- | --- | --- |
 | `onAsk` | **yes** | Host LLM connection. The package never imports or calls a provider. |
-| `scene` / `initialScene` | | Load a versioned scene (`v: 1` in the hash payload). |
 | `onSceneChange` | **yes** | Save hook. Debounced persist of the live scene. |
+| `scene` / `initialScene` | | Load a versioned scene (`v: 1` in the hash payload). |
 | `onEvent` / `onCanvasEvents` | | Verbose raw event feed (batched high-frequency updates, nothing dropped). |
-| `style` | | Sidebar tokens, optional `backgroundImage`, board settings. Missing fields use defaults. Applied as `--unsys-canvas-sidebar-*` CSS variables, `--unsys-canvas-sidebar-wash`, and Excalidraw chrome. The package does not fetch styles. |
+| `style` | | Sidebar tokens, optional `backgroundImage`, board settings. Missing fields use defaults. The package does not fetch styles. |
 | `slots` | | Replace the rail (`slots.rail`, or `null` to hide it) or fill `topic`, `commands`, `footer`, `actions`. Collapsing is the host’s choice (`railCollapsed` / `onRailCollapsedChange`). |
 | `commands` | | Extra command catalog entries merged with the built-in set. |
 
@@ -64,7 +41,7 @@ Built-in commands: **Simplify**, **Subdivide**, **Concepts**, **Do/run**, **Refa
 
 ### Scene format
 
-JSON `{ elements, appState, files }` plus hash encoding `#tc1…` (gzip + base64url, payload `{ v: 1, elements, appState, files }`). Old Think Canvas hash links keep working.
+JSON `{ elements, appState, files }` plus hash encoding `#tc1…` (gzip + base64url, payload `{ v: 1, elements, appState, files }`). Older Think Canvas hash links keep working.
 
 ### Event types
 
@@ -72,7 +49,7 @@ Monotonic `seq`, `ts` (epoch ms), `type`, and `payload`:
 
 `element:added`, `element:updated`, `element:deleted`, `element:moved`, `element:resized`, `text:edited`, `selection:changed`, `tool:changed`, `viewport:changed`, `command:run`, `prompt:submit`, `dictate:start`, `dictate:stop`, `dictate:text`, `laser:gesture`, `latex:render`, `undo`, `redo`.
 
-Raw only: no classification or proof-of-work semantics.
+Raw only: no proof-of-work or uncertainty-model meaning.
 
 ### `onAsk`
 
@@ -85,7 +62,7 @@ onAsk: (input: {
 }) => Promise<{ text: string; elements?: unknown; origin?: { x?: number; y?: number }; raw?: string | null }>
 ```
 
-## Run the demo locally
+## Develop this repo
 
 ```bash
 git clone https://github.com/dncolomer/unsys-canvas.git
@@ -95,11 +72,29 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) for the board directory, or [http://localhost:3000/board/](http://localhost:3000/board/) for a blank canvas. An old bookmark that still has `#tc1…` on `/` is sent to `/board/`.
+Open [http://localhost:3000](http://localhost:3000) for the board directory, or [http://localhost:3000/board/](http://localhost:3000/board/) for a blank canvas.
 
-The demo holds an xAI / OpenAI-compatible key in the browser (Settings) and, locally, proxies chat through `/api/canvas-chat`. GitHub Pages has no API route; paste a key in Settings there. The demo’s `onAsk` is that proxy — it is not inside the package.
+```bash
+npm run typecheck
+npm test
+npm run lint
+npm run build
+```
 
-GitHub Pages `basePath` comes from `NEXT_PUBLIC_BASE_PATH` and defaults to `/unsys-canvas/` when `GITHUB_PAGES=true`.
+Environment variables in [`.env.example`](.env.example) are **demo-only**. The `unsys-canvas` package never reads them.
+
+| Name | Role |
+| --- | --- |
+| `XAI_API_KEY` or `AI_API_KEY` | Demo chat key (Settings, or the local `/api/canvas-chat` proxy) |
+| `AI_BASE_URL` | Optional OpenAI-compatible base URL |
+| `AI_MODEL`, `AI_CANVAS_ASK_MODEL`, `AI_CANVAS_COMMAND_MODEL` | Optional model overrides |
+| `NEXT_PUBLIC_BASE_PATH` | GitHub Pages base path (defaults to `/unsys-canvas/` when `GITHUB_PAGES=true`) |
+
+The demo can hold a key in the browser. GitHub Pages has no API route; paste a key in Settings there. The demo’s `onAsk` is that proxy — it is not inside the package.
+
+## Deploy
+
+The package is published to [npm](https://www.npmjs.com/package/unsys-canvas) as `unsys-canvas`. The demo deploys to GitHub Pages from `main` via [`.github/workflows/pages.yml`](.github/workflows/pages.yml).
 
 ## License
 
