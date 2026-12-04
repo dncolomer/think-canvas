@@ -153,52 +153,10 @@ export function ThinkCanvasApp() {
           data-think-canvas-rail
           data-think-canvas-rail-collapsed={railCollapsed ? "true" : "false"}
           data-session-sidebar
-          className={`flex shrink-0 flex-col overflow-hidden border-r border-white/20 bg-black ${
-            railCollapsed ? "w-12 items-center pb-2 pt-1" : "w-64 pb-12"
+          className={`flex min-h-0 shrink-0 flex-col overflow-y-auto border-r border-white/20 bg-black ${
+            railCollapsed ? "w-12 items-center pb-2 pt-1" : "w-64"
           }`}
         >
-          <button
-            type="button"
-            data-think-canvas-rail-toggle
-            aria-pressed={railCollapsed}
-            aria-label={railCollapsed ? "Expand sidebar" : "Minimize sidebar"}
-            title={railCollapsed ? "Expand sidebar" : "Minimize sidebar"}
-            onClick={toggleRailCollapsed}
-            className={
-              railCollapsed
-                ? ILE_CANVAS_COMMAND_STRIPE_CLASS
-                : "flex w-full shrink-0 items-center gap-2 border-b border-white/20 px-3 py-2 text-left font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white/80 hover:text-white"
-            }
-          >
-            <CommandMark
-              id={railCollapsed ? "rail-expand" : "rail-collapse"}
-              label={railCollapsed ? "Expand sidebar" : "Minimize sidebar"}
-              className={railCollapsed ? ILE_CANVAS_COMMAND_STRIPE_MARK_CLASS : "h-3.5 w-3.5 shrink-0"}
-            />
-            {railCollapsed ? null : <span>Minimize</span>}
-          </button>
-          <a
-            href={thinkCanvasDirectoryHref()}
-            data-think-canvas-boards-link
-            aria-label="Boards directory"
-            title="Boards"
-            className={
-              railCollapsed
-                ? ILE_CANVAS_COMMAND_STRIPE_CLASS
-                : "flex w-full shrink-0 items-center gap-2 border-b border-white/20 px-3 py-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white/80 hover:text-white"
-            }
-          >
-            <CommandMark
-              id="boards"
-              className={railCollapsed ? ILE_CANVAS_COMMAND_STRIPE_MARK_CLASS : "h-3.5 w-3.5 shrink-0"}
-            />
-            {railCollapsed ? null : <span>Boards</span>}
-          </a>
-          <ThinkCanvasSaveBoard
-            scene={scene}
-            railCollapsed={railCollapsed}
-            flushHash={flushHash}
-          />
           {railCollapsed ? (
             <SessionGuidePanel guide="verification" collapsed dictateListening={speech.listening} />
           ) : (
@@ -214,6 +172,57 @@ export function ThinkCanvasApp() {
               </div>
             </>
           )}
+          <div
+            data-think-canvas-rail-actions
+            className={
+              railCollapsed
+                ? "mt-auto flex w-full flex-col items-center gap-0.5 px-1 pb-0.5 pt-1"
+                : "mt-auto flex w-full shrink-0 flex-col border-t border-white/20"
+            }
+          >
+            <button
+              type="button"
+              data-think-canvas-rail-toggle
+              aria-pressed={railCollapsed}
+              aria-label={railCollapsed ? "Expand sidebar" : "Minimize sidebar"}
+              title={railCollapsed ? "Expand sidebar" : "Minimize sidebar"}
+              onClick={toggleRailCollapsed}
+              className={
+                railCollapsed
+                  ? ILE_CANVAS_COMMAND_STRIPE_CLASS
+                  : "flex w-full shrink-0 items-center gap-2 border-b border-white/20 px-3 py-2 text-left font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white/80 hover:text-white"
+              }
+            >
+              <CommandMark
+                id={railCollapsed ? "rail-expand" : "rail-collapse"}
+                label={railCollapsed ? "Expand sidebar" : "Minimize sidebar"}
+                className={railCollapsed ? ILE_CANVAS_COMMAND_STRIPE_MARK_CLASS : "h-3.5 w-3.5 shrink-0"}
+              />
+              {railCollapsed ? null : <span>Minimize</span>}
+            </button>
+            <a
+              href={thinkCanvasDirectoryHref()}
+              data-think-canvas-boards-link
+              aria-label="Boards directory"
+              title="Boards"
+              className={
+                railCollapsed
+                  ? ILE_CANVAS_COMMAND_STRIPE_CLASS
+                  : "flex w-full shrink-0 items-center gap-2 border-b border-white/20 px-3 py-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white/80 hover:text-white"
+              }
+            >
+              <CommandMark
+                id="boards"
+                className={railCollapsed ? ILE_CANVAS_COMMAND_STRIPE_MARK_CLASS : "h-3.5 w-3.5 shrink-0"}
+              />
+              {railCollapsed ? null : <span>Boards</span>}
+            </a>
+            <ThinkCanvasSaveBoard
+              scene={scene}
+              railCollapsed={railCollapsed}
+              flushHash={flushHash}
+            />
+          </div>
         </aside>
         <main className="min-h-0 min-w-0 flex-1">
           {boardReady ? (

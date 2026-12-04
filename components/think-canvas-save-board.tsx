@@ -82,7 +82,7 @@ export function ThinkCanvasSaveBoard({
   };
 
   return (
-    <div className={railCollapsed ? "relative shrink-0" : "shrink-0"}>
+    <div className="relative shrink-0">
       <button
         type="button"
         data-think-canvas-save-board
@@ -103,8 +103,8 @@ export function ThinkCanvasSaveBoard({
           data-think-canvas-save-dialog
           className={
             railCollapsed
-              ? "fixed left-14 top-12 z-50 flex w-64 flex-col gap-2 border border-white/30 bg-black p-3"
-              : "flex flex-col gap-2 border-b border-white/20 px-3 py-3"
+              ? "fixed bottom-2 left-14 z-50 flex w-64 flex-col gap-2 border border-white/30 bg-black p-3"
+              : "fixed bottom-2 left-64 z-50 flex w-64 flex-col gap-2 border border-white/30 bg-black p-3"
           }
           onSubmit={(event) => {
             event.preventDefault();

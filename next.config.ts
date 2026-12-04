@@ -16,6 +16,9 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: path.resolve(process.cwd()),
   },
+  devIndicators: {
+    position: "bottom-right",
+  },
   ...(isPages
     ? {
         output: "export" as const,

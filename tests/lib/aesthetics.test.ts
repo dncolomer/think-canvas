@@ -46,6 +46,16 @@ describe("ported MAGI aesthetic stills", () => {
     expect(app).toContain("data-think-canvas-rail-collapsed");
     expect(app).toContain("data-think-canvas-boards-link");
     expect(app).toContain("ThinkCanvasSaveBoard");
+    const settingsAt = app.indexOf("<ThinkCanvasSettings");
+    const actionsAt = app.indexOf("data-think-canvas-rail-actions");
+    const toggleAt = app.indexOf("data-think-canvas-rail-toggle");
+    const boardsAt = app.indexOf("data-think-canvas-boards-link");
+    const saveAt = app.indexOf("<ThinkCanvasSaveBoard");
+    expect(settingsAt).toBeGreaterThan(-1);
+    expect(actionsAt).toBeGreaterThan(settingsAt);
+    expect(toggleAt).toBeGreaterThan(actionsAt);
+    expect(boardsAt).toBeGreaterThan(toggleAt);
+    expect(saveAt).toBeGreaterThan(boardsAt);
     const guide = readRepo("components/session-view/session-guide-panel.tsx");
     expect(guide).toContain("grid shrink-0 grid-cols-2");
     expect(guide).toContain("ILE_CANVAS_COMMAND_STRIPE_CLASS");
