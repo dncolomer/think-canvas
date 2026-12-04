@@ -1,0 +1,9 @@
+export const CANVAS_HELP =
+  "Write and draw on the board. Select marks, then run a command. Dictate places a Work note from speech. The pointer laser can Simplify, Concepts, or Subdivide.";
+
+/** @deprecated Hosts should pass their own help copy via slots. */
+export type SessionGuideId = "board";
+export const SESSION_GUIDES = ["board"] as const;
+export const SESSION_INSTRUCTIONS: Record<string, string> = {
+  board: CANVAS_HELP,
+};

@@ -4,10 +4,11 @@ node_modules/
 # Testing
 coverage/
 
-# Next.js
+# Next.js / package build
 .next/
 out/
 build/
+dist/
 
 # Misc
 .DS_Store
@@ -25,4 +26,3 @@ npm-debug.log*
 
 # TypeScript
 *.tsbuildinfo
-next-env.d.ts

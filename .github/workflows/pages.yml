@@ -26,16 +26,16 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm test
       - name: Hide API routes for static export
-        run: rm -rf app/api
+        run: rm -rf apps/demo/app/api
       - name: Build static site
         env:
           GITHUB_PAGES: "true"
-          NEXT_PUBLIC_BASE_PATH: /think-canvas
+          NEXT_PUBLIC_BASE_PATH: /unsys-canvas/
           NEXT_PUBLIC_CANVAS_CHAT_CLIENT: "1"
         run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: out
+          path: apps/demo/out
 
   deploy:
     needs: build

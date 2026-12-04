@@ -1,0 +1,205 @@
+/**
+ * Org sidebar tokens (set as --unsys-canvas-sidebar-* on [data-unsys-canvas-sidebar])
+ * restyle Commands / Help / tiles / Data / Exit. Host classes stay in JSX.
+ */
+
+[data-unsys-canvas-sidebar] {
+  --unsys-canvas-sidebar-bg: #000000;
+  --unsys-canvas-sidebar-border: rgba(255, 255, 255, 0.3);
+  --unsys-canvas-sidebar-text: #ffffff;
+  --unsys-canvas-sidebar-muted: rgba(255, 255, 255, 0.4);
+  --unsys-canvas-sidebar-panel: #000000;
+  --unsys-canvas-sidebar-accent: #ffffff;
+  --unsys-canvas-sidebar-overlay: rgba(0, 0, 0, 0.55);
+}
+
+[data-unsys-canvas-sidebar] [data-unsys-canvas-guide],
+[data-unsys-canvas-sidebar] [data-unsys-canvas-harness],
+[data-unsys-canvas-sidebar] [data-unsys-canvas-data-card],
+[data-unsys-canvas-sidebar] [data-unsys-canvas-sidebar-section="focus"],
+[data-unsys-canvas-sidebar] [data-unsys-canvas-sidebar-section="signals"],
+[data-unsys-canvas-sidebar] [data-unsys-canvas-sidebar-section="resources"],
+[data-unsys-canvas-sidebar] [data-unsys-canvas-sidebar-actions],
+[data-unsys-canvas-sidebar] [data-unsys-canvas-sidebar-signals-frame],
+[data-unsys-canvas-sidebar] [data-unsys-canvas-global-resources],
+[data-unsys-canvas-sidebar] [data-unsys-canvas-guide-tabs],
+[data-unsys-canvas-sidebar] [data-unsys-canvas-commands],
+[data-unsys-canvas-sidebar] [data-unsys-canvas-instructions],
+[data-unsys-canvas-sidebar] [data-unsys-canvas-data-tabs],
+[data-unsys-canvas-sidebar] [data-unsys-canvas-data-standby],
+[data-unsys-canvas-sidebar] [data-unsys-canvas-data-video],
+[data-unsys-canvas-sidebar] [data-unsys-canvas-data-screen] {
+  background-color: var(--unsys-canvas-sidebar-bg);
+  border-color: var(--unsys-canvas-sidebar-border);
+  color: var(--unsys-canvas-sidebar-text);
+}
+
+[data-unsys-canvas-sidebar] [data-unsys-canvas-guide-tab][aria-selected="true"],
+[data-unsys-canvas-sidebar] [data-unsys-canvas-sidebar-focus-tab][aria-selected="true"],
+[data-unsys-canvas-sidebar] [data-unsys-canvas-data-tab][aria-selected="true"] {
+  background-color: var(--unsys-canvas-sidebar-accent);
+  color: var(--unsys-canvas-sidebar-bg);
+}
+
+[data-unsys-canvas-sidebar] [data-unsys-canvas-guide-tab]:not([aria-selected="true"]),
+[data-unsys-canvas-sidebar] [data-unsys-canvas-sidebar-focus-tab]:not([aria-selected="true"]),
+[data-unsys-canvas-sidebar] [data-unsys-canvas-data-tab]:not([aria-selected="true"]) {
+  background-color: transparent;
+  color: var(--unsys-canvas-sidebar-muted);
+}
+
+[data-unsys-canvas-sidebar] [data-unsys-canvas-guide-tab]:not([aria-selected="true"]):hover,
+[data-unsys-canvas-sidebar] [data-unsys-canvas-sidebar-focus-tab]:not([aria-selected="true"]):hover,
+[data-unsys-canvas-sidebar] [data-unsys-canvas-data-tab]:not([aria-selected="true"]):hover {
+  color: var(--unsys-canvas-sidebar-text);
+}
+
+[data-unsys-canvas-sidebar] [data-unsys-canvas-command]:not(:disabled),
+[data-unsys-canvas-sidebar] [data-unsys-canvas-canvas-pointer]:not(:disabled),
+[data-unsys-canvas-sidebar] [data-unsys-canvas-canvas-dictate] button:not(:disabled) {
+  background-color: var(--unsys-canvas-sidebar-panel);
+  border-color: var(--unsys-canvas-sidebar-border);
+  color: var(--unsys-canvas-sidebar-text);
+}
+
+[data-unsys-canvas-sidebar] [data-unsys-canvas-command]:not(:disabled):hover,
+[data-unsys-canvas-sidebar] [data-unsys-canvas-canvas-pointer]:not(:disabled):hover,
+[data-unsys-canvas-sidebar] [data-unsys-canvas-canvas-dictate] button:not(:disabled):hover {
+  border-color: var(--unsys-canvas-sidebar-accent);
+  background-color: var(--unsys-canvas-sidebar-panel);
+  color: var(--unsys-canvas-sidebar-text);
+}
+
+[data-unsys-canvas-sidebar] [data-unsys-canvas-command][aria-pressed="true"]:not(:disabled),
+[data-unsys-canvas-sidebar] [data-unsys-canvas-canvas-pointer][aria-pressed="true"]:not(:disabled),
+[data-unsys-canvas-sidebar] [data-unsys-canvas-canvas-dictate] button[aria-pressed="true"]:not(:disabled) {
+  background-color: var(--unsys-canvas-sidebar-accent);
+  border-color: var(--unsys-canvas-sidebar-accent);
+  color: var(--unsys-canvas-sidebar-bg);
+}
+
+[data-unsys-canvas-sidebar] [data-unsys-canvas-bar-save],
+[data-unsys-canvas-sidebar] [data-unsys-canvas-sidebar-actions] button {
+  background-color: var(--unsys-canvas-sidebar-accent);
+  border-color: var(--unsys-canvas-sidebar-accent);
+  color: var(--unsys-canvas-sidebar-bg);
+}
+
+[data-unsys-canvas-sidebar] [data-unsys-canvas-bar-save]:hover,
+[data-unsys-canvas-sidebar] [data-unsys-canvas-sidebar-actions] button:hover {
+  background-color: var(--unsys-canvas-sidebar-text);
+  border-color: var(--unsys-canvas-sidebar-text);
+  color: var(--unsys-canvas-sidebar-bg);
+}
+
+[data-unsys-canvas-sidebar] [data-unsys-canvas-command-cheatsheet-open],
+[data-unsys-canvas-sidebar] [data-unsys-canvas-harness-hidden-states] {
+  background-color: var(--unsys-canvas-sidebar-panel);
+  border-color: var(--unsys-canvas-sidebar-border);
+  color: var(--unsys-canvas-sidebar-text);
+}
+
+[data-unsys-canvas-sidebar] [data-unsys-canvas-command-cheatsheet-open]:hover,
+[data-unsys-canvas-sidebar] [data-unsys-canvas-harness-hidden-states]:hover {
+  border-color: var(--unsys-canvas-sidebar-accent);
+  background-color: var(--unsys-canvas-sidebar-panel);
+}
+
+[data-unsys-canvas-sidebar] [data-unsys-canvas-instructions] p,
+[data-unsys-canvas-sidebar] [data-unsys-canvas-harness-next],
+[data-unsys-canvas-sidebar] [data-unsys-canvas-sidebar-focus-label],
+[data-unsys-canvas-sidebar] [data-unsys-canvas-sidebar-signals-label] {
+  color: var(--unsys-canvas-sidebar-text);
+}
+
+[data-unsys-canvas-sidebar] [data-unsys-canvas-data-standby] p {
+  color: var(--unsys-canvas-sidebar-muted);
+}
+
+[data-unsys-canvas-sidebar] [data-unsys-canvas-data-enable],
+[data-unsys-canvas-sidebar] [data-unsys-canvas-data-stop] {
+  background-color: var(--unsys-canvas-sidebar-panel);
+  border-color: var(--unsys-canvas-sidebar-accent);
+  color: var(--unsys-canvas-sidebar-text);
+}
+
+[data-unsys-canvas-sidebar] [data-unsys-canvas-data-enable]:hover,
+[data-unsys-canvas-sidebar] [data-unsys-canvas-data-stop]:hover {
+  background-color: var(--unsys-canvas-sidebar-accent);
+  color: var(--unsys-canvas-sidebar-bg);
+}
+
+/* Start / save tips plates share org sidebar tokens. Host classes stay in JSX. */
+[data-unsys-canvas-page-loading] {
+  --unsys-canvas-sidebar-bg: #000000;
+  --unsys-canvas-sidebar-border: rgba(255, 255, 255, 0.3);
+  --unsys-canvas-sidebar-text: #ffffff;
+  --unsys-canvas-sidebar-muted: rgba(255, 255, 255, 0.4);
+  --unsys-canvas-sidebar-panel: #000000;
+  --unsys-canvas-sidebar-accent: #ffffff;
+  --unsys-canvas-sidebar-overlay: rgba(0, 0, 0, 0.55);
+  background-color: var(--unsys-canvas-sidebar-bg);
+  border-color: var(--unsys-canvas-sidebar-border);
+  color: var(--unsys-canvas-sidebar-text);
+}
+
+[data-unsys-canvas-page-loading][data-unsys-canvas-page-loading-wash="true"]::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-image: var(--unsys-canvas-sidebar-wash);
+  background-position: center;
+  background-size: cover;
+  opacity: 0.28;
+}
+
+[data-unsys-canvas-page-loading][data-unsys-canvas-page-loading-wash="true"]::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: var(--unsys-canvas-sidebar-overlay);
+}
+
+[data-unsys-canvas-page-loading] [data-unsys-canvas-console-mark] {
+  border-color: var(--unsys-canvas-sidebar-border);
+}
+
+[data-unsys-canvas-page-loading] [data-unsys-canvas-start-plate],
+[data-unsys-canvas-page-loading] [data-unsys-canvas-start-tip] {
+  background-color: var(--unsys-canvas-sidebar-panel);
+  border-color: var(--unsys-canvas-sidebar-border);
+  color: var(--unsys-canvas-sidebar-text);
+}
+
+[data-unsys-canvas-page-loading] [data-unsys-canvas-start-tips],
+[data-unsys-canvas-page-loading] [data-unsys-canvas-start-loading] .border-t {
+  border-color: var(--unsys-canvas-sidebar-border);
+}
+
+[data-unsys-canvas-page-loading] [data-unsys-canvas-start-loading],
+[data-unsys-canvas-page-loading] [data-unsys-canvas-start-status],
+[data-unsys-canvas-page-loading] [data-unsys-canvas-start-status] *,
+[data-unsys-canvas-page-loading] [data-unsys-canvas-start-tip-index],
+[data-unsys-canvas-page-loading] [data-unsys-canvas-field-label] {
+  color: var(--unsys-canvas-sidebar-text);
+}
+
+[data-unsys-canvas-page-loading] [data-unsys-canvas-start-tips-kicker] {
+  color: var(--unsys-canvas-sidebar-muted);
+}
+
+[data-unsys-canvas-page-loading] [data-unsys-canvas-start-tip-mark][data-active="true"],
+[data-unsys-canvas-page-loading] [role="progressbar"] > div {
+  background-color: var(--unsys-canvas-sidebar-accent);
+}
+
+[data-unsys-canvas-page-loading] [data-unsys-canvas-start-tip-mark][data-active="false"],
+[data-unsys-canvas-page-loading] [role="progressbar"] {
+  background-color: var(--unsys-canvas-sidebar-muted);
+}
+
+

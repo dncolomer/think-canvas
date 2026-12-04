@@ -1,0 +1,242 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  CanvasCommandRail,
+  CanvasTopicCard,
+  CommandMark,
+  UnsysCanvas,
+  UNSYS_CANVAS_COMMAND_STRIPE_CLASS,
+  UNSYS_CANVAS_COMMAND_STRIPE_MARK_CLASS,
+  emptyUnsysCanvasScene,
+  encodeUnsysCanvasHash,
+  readUnsysCanvasHashFromLocation,
+  replaceUnsysCanvasLocationHash,
+  type UnsysCanvasAskKind,
+  type UnsysCanvasElement,
+  type UnsysCanvasScene,
+} from "unsys-canvas";
+import { UnsysCanvasSaveBoard } from "@/components/unsys-canvas-save-board";
+import { UnsysCanvasSettings } from "@/components/unsys-canvas-settings";
+import {
+  readUnsysCanvasLocalSettings,
+  readUnsysCanvasRailCollapsed,
+  writeUnsysCanvasRailCollapsed,
+} from "@/lib/ai/local-settings";
+import { requestCanvasChat } from "@/lib/canvas-chat-client";
+import { unsysCanvasDirectoryHref } from "@/lib/unsys-canvas-boards";
+import { useUnsysCanvasSpeech } from "@/lib/unsys-canvas-speech";
+import { SYSTEM_AESTHETIC_IMAGES } from "@/lib/aesthetics";
+import { withPublicBase } from "@/lib/public-path";
+
+const HASH_WRITE_MS = 400;
+
+export function UnsysCanvasApp() {
+  const [scene, setScene] = useState<UnsysCanvasScene>(() => emptyUnsysCanvasScene());
+  const [boardReady, setBoardReady] = useState(false);
+  const [boardEpoch, setBoardEpoch] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [railCollapsed, setRailCollapsed] = useState(false);
+  const speech = useUnsysCanvasSpeech();
+  const sceneRef = useRef(scene);
+  sceneRef.current = scene;
+  const lastWrittenHashRef = useRef<string | null>(null);
+  const hashTimerRef = useRef<number | null>(null);
+
+  const syncHash = useCallback(async (nextScene: UnsysCanvasScene) => {
+    const encoded = await encodeUnsysCanvasHash(nextScene);
+    lastWrittenHashRef.current = encoded.hash;
+    replaceUnsysCanvasLocationHash(encoded.hash);
+    return encoded.hash;
+  }, []);
+
+  const flushHash = useCallback(async () => {
+    if (hashTimerRef.current) {
+      window.clearTimeout(hashTimerRef.current);
+      hashTimerRef.current = null;
+    }
+    return syncHash(sceneRef.current);
+  }, [syncHash]);
+
+  const onAsk = useCallback(
+    async (input: {
+      prompt: string;
+      selectedElements: UnsysCanvasElement[];
+      scene: UnsysCanvasScene;
+      kind?: UnsysCanvasAskKind;
+    }) => {
+      setBusy(true);
+      try {
+        const settings = readUnsysCanvasLocalSettings();
+        return await requestCanvasChat({
+          prompt: input.prompt,
+          selectedElements: input.selectedElements,
+          scene: input.scene,
+          kind: input.kind,
+          settings,
+        });
+      } finally {
+        setBusy(false);
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    setRailCollapsed(readUnsysCanvasRailCollapsed());
+  }, []);
+
+  const toggleRailCollapsed = useCallback(() => {
+    setRailCollapsed((current) => {
+      const next = !current;
+      writeUnsysCanvasRailCollapsed(next);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const fromUrl = await readUnsysCanvasHashFromLocation();
+      if (cancelled) return;
+      if (fromUrl) {
+        setScene(fromUrl);
+        lastWrittenHashRef.current = window.location.hash || "";
+      }
+      setBoardReady(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!boardReady) return;
+    if (hashTimerRef.current) window.clearTimeout(hashTimerRef.current);
+    hashTimerRef.current = window.setTimeout(() => {
+      hashTimerRef.current = null;
+      void syncHash(sceneRef.current);
+    }, HASH_WRITE_MS);
+    return () => {
+      if (hashTimerRef.current) {
+        window.clearTimeout(hashTimerRef.current);
+        hashTimerRef.current = null;
+      }
+    };
+  }, [boardReady, scene, syncHash]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const current = window.location.hash || "";
+      if (current === (lastWrittenHashRef.current || "")) return;
+      void (async () => {
+        const fromUrl = await readUnsysCanvasHashFromLocation(current);
+        lastWrittenHashRef.current = current;
+        setScene(fromUrl ?? emptyUnsysCanvasScene());
+        setBoardEpoch((value) => value + 1);
+      })();
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
+  if (!boardReady) return null;
+
+  const rail = (
+    <aside
+      data-unsys-canvas-rail
+      data-unsys-canvas-rail-collapsed={railCollapsed ? "true" : "false"}
+      data-unsys-canvas-sidebar
+      className={`flex min-h-0 shrink-0 flex-col overflow-y-auto border-r border-white/20 bg-black ${
+        railCollapsed ? "w-12 items-center pb-2 pt-1" : "w-64"
+      }`}
+    >
+      {railCollapsed ? (
+        <CanvasCommandRail collapsed dictateListening={speech.listening} />
+      ) : (
+        <>
+          <CanvasTopicCard
+            id="unsys-canvas"
+            title="Unsys Canvas"
+            subtitle="Select marks, then Simplify, Subdivide, Concepts, Do/run, or Refactor."
+            images={SYSTEM_AESTHETIC_IMAGES}
+            resolveUrl={withPublicBase}
+          />
+          <UnsysCanvasSettings />
+          <div className="shrink-0">
+            <CanvasCommandRail dictateListening={speech.listening} />
+          </div>
+        </>
+      )}
+      <div
+        data-unsys-canvas-rail-actions
+        className={
+          railCollapsed
+            ? "mt-auto flex w-full flex-col items-center gap-0.5 px-1 pb-0.5 pt-1"
+            : "mt-auto flex w-full shrink-0 flex-col border-t border-white/20"
+        }
+      >
+        <button
+          type="button"
+          data-unsys-canvas-rail-toggle
+          aria-pressed={railCollapsed}
+          aria-label={railCollapsed ? "Expand sidebar" : "Minimize sidebar"}
+          title={railCollapsed ? "Expand sidebar" : "Minimize sidebar"}
+          onClick={toggleRailCollapsed}
+          className={
+            railCollapsed
+              ? UNSYS_CANVAS_COMMAND_STRIPE_CLASS
+              : "flex w-full shrink-0 items-center gap-2 border-b border-white/20 px-3 py-2 text-left font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white/80 hover:text-white"
+          }
+        >
+          <CommandMark
+            id={railCollapsed ? "rail-expand" : "rail-collapse"}
+            label={railCollapsed ? "Expand sidebar" : "Minimize sidebar"}
+            className={railCollapsed ? UNSYS_CANVAS_COMMAND_STRIPE_MARK_CLASS : "h-3.5 w-3.5 shrink-0"}
+          />
+          {railCollapsed ? null : <span>Minimize</span>}
+        </button>
+        <a
+          href={unsysCanvasDirectoryHref()}
+          data-unsys-canvas-boards-link
+          aria-label="Boards directory"
+          title="Boards"
+          className={
+            railCollapsed
+              ? UNSYS_CANVAS_COMMAND_STRIPE_CLASS
+              : "flex w-full shrink-0 items-center gap-2 border-b border-white/20 px-3 py-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white/80 hover:text-white"
+          }
+        >
+          <CommandMark
+            id="boards"
+            className={railCollapsed ? UNSYS_CANVAS_COMMAND_STRIPE_MARK_CLASS : "h-3.5 w-3.5 shrink-0"}
+          />
+          {railCollapsed ? null : <span>Boards</span>}
+        </a>
+        <UnsysCanvasSaveBoard
+          scene={scene}
+          railCollapsed={railCollapsed}
+          flushHash={flushHash}
+        />
+      </div>
+    </aside>
+  );
+
+  return (
+    <div data-unsys-canvas-host className="h-screen min-h-0 w-full">
+      <UnsysCanvas
+        boardId={`unsys-canvas-${boardEpoch}`}
+        scene={scene}
+        onSceneChange={setScene}
+        onAsk={onAsk}
+        askBusy={busy}
+        railCollapsed={railCollapsed}
+        dictateTranscript={speech.transcript}
+        dictateListening={speech.listening}
+        getLiveTranscript={speech.getLiveTranscript}
+        onDictateActive={speech.onDictateActive}
+        slots={{ rail }}
+      />
+    </div>
+  );
+}

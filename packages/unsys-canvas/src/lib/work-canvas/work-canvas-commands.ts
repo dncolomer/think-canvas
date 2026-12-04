@@ -1,0 +1,845 @@
+/**
+ * Work-canvas command catalog, slash drafts, and local command apply.
+ * Prompt text for those commands lives with the other prompts.
+ */
+import { stripLearnerFacingWrappers } from "@/lib/session-format-wrapper";
+import {
+  UNSYS_CANVAS_OVERLAP_GAP,
+  unsysCanvasNormalizedRect,
+} from "@/lib/work-canvas/work-canvas-geometry";
+import {
+  BOARD_INSTRUCTION_NOTE_KEY,
+  unsysCanvasNoteLabel,
+  UNSYS_CANVAS_END_ARROWHEAD,
+  UNSYS_CANVAS_TEXT_BOX_WIDTH,
+  TEXT_ORIGIN_X,
+  TEXT_ORIGIN_Y,
+  convertToExcalidrawElements,
+  unsysCanvasContentBounds,
+  unsysCanvasSelectedLive,
+  normalizeExtraSkeletons,
+  serializeUnsysCanvasScene,
+  type UnsysCanvasElement,
+  type UnsysCanvasScene,
+  type UnsysCanvasSkeleton,
+} from "@/lib/work-canvas/work-canvas-scene";
+import { withUnsysCanvasAutoLayout } from "@/lib/work-canvas/work-canvas-chrome";
+import {
+  unsysCanvasEmptyNearbyOriginWithReserved,
+  unsysCanvasXaiNoteElements,
+  placeTurn,
+  settleUnsysCanvasIncoming,
+} from "@/lib/work-canvas/work-canvas-place";
+
+export const UNSYS_CANVAS_SELECTIVE_COMPRESSION_LABEL = "Compress";
+export { UNSYS_CANVAS_OVERLAP_GAP };
+
+export const UNSYS_CANVAS_COMMANDS = [
+  {
+    id: "simplify",
+    label: "Simplify",
+    tooltip:
+      "Replace the selected marks with a shorter, plainer rewrite. If the selection is a term, make the meaning plain.",
+    shortcut: "s",
+    needsSelection: true,
+    boardOnly: false,
+    replacesSelection: true,
+  },
+  {
+    id: "breakdown",
+    label: "Subdivide",
+    tooltip: "Keep the original mark and fan its parts into smaller nodes, linked with arrows.",
+    shortcut: "b",
+    needsSelection: true,
+    boardOnly: false,
+    replacesSelection: false,
+  },
+  {
+    id: "concepts",
+    label: "Concepts",
+    tooltip: "Keep the original and fan its named concepts into linked nodes.",
+    shortcut: "c",
+    needsSelection: true,
+    boardOnly: false,
+    replacesSelection: false,
+  },
+  {
+    id: "draw",
+    label: "Do/run",
+    slash: "run",
+    tooltip: "Work the highlighted problem: carry it out, compute it, or show the result.",
+    shortcut: "d",
+    needsSelection: true,
+    boardOnly: false,
+    replacesSelection: false,
+  },
+  {
+    id: "refactor",
+    label: "Refactor",
+    tooltip: "Delete the selected marks and replace them with a clearer rewrite.",
+    shortcut: "r",
+    needsSelection: true,
+    boardOnly: false,
+    replacesSelection: true,
+  },
+] as const;
+
+export type UnsysCanvasCommandId = (typeof UNSYS_CANVAS_COMMANDS)[number]["id"] | (string & {});
+
+export type UnsysCanvasHostCommand = {
+  id: string;
+  label: string;
+  tooltip?: string;
+  shortcut?: string;
+  slash?: string;
+  needsSelection?: boolean;
+  replacesSelection?: boolean;
+  run?: (ctx: {
+    selectedElements: UnsysCanvasElement[];
+    scene: UnsysCanvasScene;
+  }) => void | Promise<void>;
+};
+
+export type UnsysCanvasAskKind =
+  | "ask"
+  | "draw"
+  | "simplify"
+  | "concepts"
+  | "check"
+  | "selective-compress"
+  | "refactor"
+  | "suggest-insight"
+  | "clear-overlaps"
+  | "declutter";
+
+export const UNSYS_CANVAS_AUTO_LAYOUT_SHORTCUT = "l";
+export const UNSYS_CANVAS_AUTO_LAYOUT_LABEL = "Auto layout";
+export const UNSYS_CANVAS_AUTO_LAYOUT_TOOLTIP =
+  "Toggle: after each command or reply, space loose notes so they do not overlap. Drawings, groups, and linked diagrams stay together.";
+export const UNSYS_CANVAS_CHEATSHEET_LABEL = "Command cheat sheet";
+
+export type UnsysCanvasCommandDef = {
+  id: string;
+  label: string;
+  tooltip: string;
+  shortcut: string;
+  needsSelection: boolean;
+  boardOnly: boolean;
+  replacesSelection: boolean;
+  slash?: string;
+  run?: UnsysCanvasHostCommand["run"];
+};
+
+/** Built-in catalog plus host-registered commands. */
+export function unsysCanvasCommandsFor(
+  _guide?: string | null,
+  extras: readonly UnsysCanvasHostCommand[] = [],
+): UnsysCanvasCommandDef[] {
+  const catalog: UnsysCanvasCommandDef[] = UNSYS_CANVAS_COMMANDS.map((command) => ({ ...command }));
+  const seen = new Set(catalog.map((command) => command.id));
+  for (const extra of extras) {
+    const id = String(extra?.id || "").trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    catalog.push({
+      id,
+      label: extra.label,
+      tooltip: extra.tooltip ?? extra.label,
+      shortcut: extra.shortcut ?? "",
+      needsSelection: extra.needsSelection ?? false,
+      boardOnly: false,
+      replacesSelection: extra.replacesSelection ?? false,
+      slash: extra.slash,
+      run: extra.run,
+    });
+  }
+  return catalog;
+}
+
+export const UNSYS_CANVAS_SHORTCUT_MOD_HINT =
+  "On a MacBook, hold Option (⌥) and the letter. The same modifier is Alt on other keyboards.";
+
+export function unsysCanvasCommandShortcutKey(shortcut: string | null | undefined): string {
+  return String(shortcut || "").trim().toUpperCase();
+}
+
+export function unsysCanvasCommandShortcutAppleLabel(shortcut: string | null | undefined): string {
+  const key = unsysCanvasCommandShortcutKey(shortcut);
+  return key ? `⌥${key}` : "";
+}
+
+export function unsysCanvasCommandShortcutAltLabel(shortcut: string | null | undefined): string {
+  const key = unsysCanvasCommandShortcutKey(shortcut);
+  return key ? `Alt+${key}` : "";
+}
+
+export function unsysCanvasCommandShortcutLabel(shortcut: string | null | undefined): string {
+  const apple = unsysCanvasCommandShortcutAppleLabel(shortcut);
+  const alt = unsysCanvasCommandShortcutAltLabel(shortcut);
+  if (!apple) return "";
+  return `${apple} / ${alt}`;
+}
+
+/** Option/Alt letter from a keydown. Prefer `code` so Mac Option does not send å/ƒ/ß. */
+export function unsysCanvasCommandShortcutKeyFromEvent(event: {
+  altKey?: boolean;
+  metaKey?: boolean;
+  ctrlKey?: boolean;
+  code?: string;
+  key?: string;
+}): string | null {
+  if (!event.altKey || event.metaKey || event.ctrlKey) return null;
+  const fromCode = /^Key([A-Z])$/i.exec(String(event.code || ""));
+  if (fromCode) return fromCode[1]!.toLowerCase();
+  const key = String(event.key || "").toLowerCase();
+  return /^[a-z]$/.test(key) ? key : null;
+}
+
+export function unsysCanvasCommandByShortcut(
+  key: string | null | undefined,
+  guide?: string | null,
+  extras: readonly UnsysCanvasHostCommand[] = [],
+): UnsysCanvasCommandDef | null {
+  const letter = String(key || "")
+    .trim()
+    .toLowerCase();
+  if (!letter) return null;
+  return unsysCanvasCommandsFor(guide, extras).find((command) => command.shortcut === letter) ?? null;
+}
+
+export function unsysCanvasCommandNeedsSelection(id: string | null | undefined): boolean {
+  const command = UNSYS_CANVAS_COMMANDS.find((row) => row.id === id);
+  return command ? command.needsSelection : Boolean(String(id || "").trim());
+}
+
+/** True when the command drops the original marks before the model reply lands. */
+export function unsysCanvasCommandReplacesSelection(id: string | null | undefined): boolean {
+  return Boolean(UNSYS_CANVAS_COMMANDS.find((row) => row.id === id)?.replacesSelection);
+}
+
+function unsysCanvasCommandMatchNames(
+  command: UnsysCanvasCommandDef,
+): string[] {
+  const label = command.label.toLowerCase();
+  const names = [
+    command.id,
+    label,
+    label.replace(/[\s/]+/g, ""),
+    label.replace(/[\s/]+/g, "-"),
+  ];
+  if ("slash" in command) {
+    const slash = String(command.slash || "")
+      .trim()
+      .toLowerCase();
+    if (slash) names.push(slash);
+  }
+  return names;
+}
+
+export function filterUnsysCanvasCommands(
+  query: string | null | undefined,
+  guide?: string | null,
+  extras: readonly UnsysCanvasHostCommand[] = [],
+) {
+  const catalog = unsysCanvasCommandsFor(guide, extras);
+  const q = String(query || "")
+    .trim()
+    .toLowerCase();
+  if (!q) return catalog;
+  return catalog.filter((command) =>
+    unsysCanvasCommandMatchNames(command).some((name) => name.startsWith(q)),
+  );
+}
+
+/** Slash draft. `/ask what is force` is Ask plus the typed question. */
+export function unsysCanvasCommandDraft(raw: string | null | undefined): {
+  slash: boolean;
+  query: string;
+  rest: string;
+  exactId: UnsysCanvasCommandId | null;
+} {
+  const trimmed = String(raw ?? "").trim();
+  if (!trimmed.startsWith("/")) {
+    return { slash: false, query: "", rest: trimmed, exactId: null };
+  }
+  const body = trimmed.slice(1).trim();
+  const space = body.search(/\s/);
+  const head = (space === -1 ? body : body.slice(0, space)).toLowerCase();
+  const rest = space === -1 ? "" : body.slice(space + 1).trim();
+  const matches = filterUnsysCanvasCommands(head);
+  const exact =
+    unsysCanvasCommandsFor().find((command) =>
+      unsysCanvasCommandMatchNames(command).includes(head),
+    ) ?? (head && matches.length === 1 ? matches[0] : null);
+  return { slash: true, query: head, rest, exactId: exact?.id ?? null };
+}
+
+function groupUnsysCanvasSplitParts(parts: string[], joiner: string): string[] {
+  if (parts.length <= 3) return parts;
+  const groups: string[][] = [[], [], []];
+  parts.forEach((part, index) => {
+    groups[Math.min(2, Math.floor((index * 3) / parts.length))].push(part);
+  });
+  return groups.map((group) => group.join(joiner)).filter((chunk) => chunk.trim());
+}
+
+/** Split source text into 2 or 3 chunks. Empty / single-token text cannot split. */
+export function unsysCanvasSplitTextChunks(text: string | null | undefined): string[] {
+  const original = String(text || "").replace(/\r\n/g, "\n").trim();
+  if (!original) return [];
+  const paragraphs = original.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+  if (paragraphs.length >= 2) return groupUnsysCanvasSplitParts(paragraphs, "\n\n");
+  const lines = original.split("\n").map((line) => line.trim()).filter(Boolean);
+  if (lines.length >= 2) return groupUnsysCanvasSplitParts(lines, "\n");
+  const sentences = original.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
+  if (sentences.length >= 2) return groupUnsysCanvasSplitParts(sentences, " ");
+  const clauses = original.split(/\s*[,;:|/—–]\s+/).map((part) => part.trim()).filter(Boolean);
+  if (clauses.length >= 2) return groupUnsysCanvasSplitParts(clauses, " ");
+  const words = original.split(/\s+/).filter(Boolean);
+  if (words.length < 2) return [];
+  const n = words.length >= 9 ? 3 : 2;
+  const groups: string[][] = Array.from({ length: n }, () => []);
+  words.forEach((word, index) => {
+    groups[Math.min(n - 1, Math.floor((index * n) / words.length))].push(word);
+  });
+  return groups.map((group) => group.join(" ")).filter(Boolean);
+}
+
+function unsysCanvasBoundTextId(
+  element: UnsysCanvasElement,
+  scene?: UnsysCanvasScene | null,
+): string | null {
+  const bound = Array.isArray(element.boundElements) ? element.boundElements : [];
+  for (const entry of bound) {
+    if (!entry || typeof entry !== "object") continue;
+    const rec = entry as { type?: unknown; id?: unknown };
+    if (typeof rec.id !== "string" || !rec.id.trim()) continue;
+    if (rec.type === "text" || rec.type == null) return rec.id;
+  }
+  const containerId = element.id;
+  const nested = (scene?.elements ?? []).find(
+    (el) =>
+      unsysCanvasHasSplitText(el) &&
+      typeof el.containerId === "string" &&
+      el.containerId === containerId,
+  );
+  return nested?.id ?? null;
+}
+
+function unsysCanvasHasSplitText(element: UnsysCanvasElement | null | undefined): boolean {
+  return Boolean(
+    element &&
+      !element.isDeleted &&
+      element.type === "text" &&
+      String(element.originalText || element.text || "").trim(),
+  );
+}
+
+/** Selected free text, or bound caption on a selected container. */
+export function unsysCanvasSplitTextTarget(
+  scene: UnsysCanvasScene | null | undefined,
+  selectedElements: readonly UnsysCanvasElement[] | null | undefined,
+): UnsysCanvasElement | null {
+  const current = serializeUnsysCanvasScene(scene);
+  const live = unsysCanvasSelectedLive(current, selectedElements);
+  const direct = live.find((el) => unsysCanvasHasSplitText(el));
+  if (direct) return current.elements.find((el) => el.id === direct.id) ?? direct;
+  for (const el of live) {
+    const boundId = unsysCanvasBoundTextId(el, current);
+    if (!boundId) continue;
+    const bound = current.elements.find((item) => item.id === boundId);
+    if (unsysCanvasHasSplitText(bound)) return bound ?? null;
+  }
+  return null;
+}
+
+/** Include bound captions so a labeled rectangle is a real command target. */
+export function expandUnsysCanvasCommandSelection(
+  scene: UnsysCanvasScene | null | undefined,
+  selectedElements: readonly UnsysCanvasElement[] | null | undefined,
+): UnsysCanvasElement[] {
+  const current = serializeUnsysCanvasScene(scene);
+  const live = unsysCanvasSelectedLive(current, selectedElements);
+  const byId = new Map(live.map((el) => [el.id, el]));
+  for (const el of live) {
+    const boundId = unsysCanvasBoundTextId(el, current);
+    if (!boundId || byId.has(boundId)) continue;
+    const bound = current.elements.find((item) => item.id === boundId && !item.isDeleted);
+    if (bound) byId.set(bound.id, bound);
+  }
+  return [...byId.values()];
+}
+
+function unsysCanvasFanHost(
+  scene: UnsysCanvasScene,
+  selectedElements: readonly UnsysCanvasElement[] | null | undefined,
+): { host: UnsysCanvasElement; expanded: UnsysCanvasElement[] } | null {
+  const expanded = expandUnsysCanvasCommandSelection(scene, selectedElements);
+  const target = unsysCanvasSplitTextTarget(scene, expanded);
+  const host =
+    (target && typeof target.containerId === "string" && target.containerId
+      ? scene.elements.find((el) => el.id === target.containerId && !el.isDeleted)
+      : null) ??
+    (target ? scene.elements.find((el) => el.id === target.id && !el.isDeleted) ?? target : null) ??
+    unsysCanvasSelectedLive(scene, expanded)[0] ??
+    null;
+  if (!host) return null;
+  return { host, expanded };
+}
+
+/** Marks the vertical `[` that gathers a Concepts/Breakdown fan-out. */
+export const UNSYS_CANVAS_FAN_BRACKET_KEY = "ileFanBracket" as const;
+
+const FAN_BRACKET_INSET = 16;
+const FAN_BRACKET_TICK = 8;
+const FAN_BIND_GAP = 4;
+
+function unsysCanvasBindFanArrow(
+  arrow: UnsysCanvasElement,
+  start: UnsysCanvasElement,
+  end: UnsysCanvasElement,
+  hostBounds: Array<{ id: string; type: "arrow" }>,
+) {
+  arrow.endArrowhead = UNSYS_CANVAS_END_ARROWHEAD;
+  arrow.startArrowhead = null;
+  arrow.startBinding = { elementId: start.id, focus: 0, gap: FAN_BIND_GAP };
+  arrow.endBinding = { elementId: end.id, focus: 0, gap: FAN_BIND_GAP };
+  hostBounds.push({ id: arrow.id, type: "arrow" });
+  end.boundElements = [
+    ...(Array.isArray(end.boundElements) ? end.boundElements : []),
+    { id: arrow.id, type: "arrow" },
+  ];
+}
+
+function unsysCanvasFanStem(
+  host: UnsysCanvasElement,
+  hostRect: { minX: number; minY: number; maxX: number; maxY: number },
+  end: UnsysCanvasElement,
+  toX: number,
+  toY: number,
+  mark: "ileBreakdown" | "ileConcepts",
+  hostBounds: Array<{ id: string; type: "arrow" }>,
+): UnsysCanvasElement | null {
+  const startX = hostRect.maxX;
+  const startY = (hostRect.minY + hostRect.maxY) / 2;
+  const dx = toX - startX;
+  const dy = toY - startY;
+  const [arrow] = convertToExcalidrawElements([
+    {
+      type: "arrow",
+      x: startX,
+      y: startY,
+      width: dx,
+      height: dy,
+      points: [
+        [0, 0],
+        [dx, dy],
+      ],
+      customData: { [mark]: true },
+    },
+  ]);
+  if (!arrow) return null;
+  unsysCanvasBindFanArrow(arrow, host, end, hostBounds);
+  return arrow;
+}
+
+/**
+ * One stem from the host into a vertical `[` that brackets the fan-out stack.
+ * A single node keeps a direct arrow.
+ */
+function unsysCanvasFanConnectors(
+  host: UnsysCanvasElement,
+  hostRect: { minX: number; minY: number; maxX: number; maxY: number },
+  settledNodes: UnsysCanvasElement[],
+  nodeHosts: UnsysCanvasElement[],
+  mark: "ileBreakdown" | "ileConcepts",
+): { connectors: UnsysCanvasElement[]; hostBounds: unknown[] } {
+  const hostBounds = Array.isArray(host.boundElements) ? [...host.boundElements] : [];
+  const connectors: UnsysCanvasElement[] = [];
+  if (nodeHosts.length === 1) {
+    const node = nodeHosts[0]!;
+    const rect = unsysCanvasNormalizedRect(node);
+    if (rect) {
+      const arrow = unsysCanvasFanStem(
+        host,
+        hostRect,
+        node,
+        rect.minX,
+        (rect.minY + rect.maxY) / 2,
+        mark,
+        hostBounds as Array<{ id: string; type: "arrow" }>,
+      );
+      if (arrow) connectors.push(arrow);
+    }
+    return { connectors, hostBounds };
+  }
+  const stack = unsysCanvasContentBounds(settledNodes);
+  if (!stack) return { connectors, hostBounds };
+  const height = Math.max(1, stack.maxY - stack.minY);
+  const barX = stack.minX - FAN_BRACKET_INSET;
+  const [bracket] = convertToExcalidrawElements([
+    {
+      type: "line",
+      x: barX,
+      y: stack.minY,
+      width: FAN_BRACKET_TICK,
+      height,
+      points: [
+        [FAN_BRACKET_TICK, 0],
+        [0, 0],
+        [0, height],
+        [FAN_BRACKET_TICK, height],
+      ],
+      customData: { [mark]: true, [UNSYS_CANVAS_FAN_BRACKET_KEY]: true },
+    },
+  ]);
+  if (!bracket) return { connectors, hostBounds };
+  const arrow = unsysCanvasFanStem(
+    host,
+    hostRect,
+    bracket,
+    barX,
+    stack.minY + height / 2,
+    mark,
+    hostBounds as Array<{ id: string; type: "arrow" }>,
+  );
+  connectors.push(bracket);
+  if (arrow) connectors.push(arrow);
+  return { connectors, hostBounds };
+}
+
+/**
+ * Keep the original mark and fan labeled nodes to the right, linked with one
+ * stem into a vertical bracket around the stack. The new nodes stay unselected.
+ */
+export function fanUnsysCanvasLabeledNodes(
+  scene: UnsysCanvasScene | null | undefined,
+  selectedElements: readonly UnsysCanvasElement[] | null | undefined,
+  chunks: readonly string[],
+  mark: "ileBreakdown" | "ileConcepts",
+): { scene: UnsysCanvasScene; split: boolean; parts: UnsysCanvasElement[] } {
+  const current = serializeUnsysCanvasScene(scene);
+  const labels = chunks.map((chunk) => String(chunk || "").replace(/\s+/g, " ").trim()).filter(Boolean);
+  if (!labels.length) return { scene: current, split: false, parts: [] };
+  const found = unsysCanvasFanHost(current, selectedElements);
+  if (!found) return { scene: current, split: false, parts: [] };
+  const { host, expanded } = found;
+  const hostRect = unsysCanvasNormalizedRect(host) ?? {
+    minX: Number(host.x) || 0,
+    minY: Number(host.y) || 0,
+    maxX: (Number(host.x) || 0) + Math.max(1, Number(host.width) || 0),
+    maxY: (Number(host.y) || 0) + Math.max(1, Number(host.height) || 0),
+  };
+  const innerWidth = Math.min(
+    UNSYS_CANVAS_TEXT_BOX_WIDTH,
+    Math.max(140, hostRect.maxX - hostRect.minX),
+  );
+  const gapX = UNSYS_CANVAS_OVERLAP_GAP + 48;
+  const gapY = 12;
+  const created: UnsysCanvasElement[] = [];
+  let cursorY = hostRect.minY;
+  for (const chunk of labels) {
+    const note = unsysCanvasXaiNoteElements({
+      text: chunk,
+      x: hostRect.maxX + gapX,
+      y: cursorY,
+      width: innerWidth,
+      label: unsysCanvasNoteLabel(mark === "ileConcepts" ? "concepts" : "breakdown"),
+      customData: { [mark]: true },
+    });
+    created.push(...note.elements);
+    cursorY += note.height + gapY;
+  }
+  const stackHeight = cursorY - gapY - hostRect.minY;
+  const hostHeight = hostRect.maxY - hostRect.minY;
+  const shiftY = stackHeight < hostHeight ? (hostHeight - stackHeight) / 2 : 0;
+  if (shiftY) {
+    for (const el of created) {
+      el.y = Number(el.y) + shiftY;
+    }
+  }
+  if (!created.length) return { scene: current, split: false, parts: [] };
+  const settledNodes = settleUnsysCanvasIncoming(
+    created,
+    current.elements.filter((el) => !el.isDeleted),
+  );
+  const nodeHosts = settledNodes.filter(
+    (el) => el.customData?.[BOARD_INSTRUCTION_NOTE_KEY] === "body",
+  );
+  const { connectors, hostBounds } = unsysCanvasFanConnectors(
+    host,
+    hostRect,
+    settledNodes,
+    nodeHosts,
+    mark,
+  );
+  const hostNext = {
+    ...host,
+    boundElements: hostBounds,
+    version: (Number(host.version) || 1) + 1,
+  };
+  const parts = [...settledNodes, ...connectors];
+  return {
+    scene: {
+      ...current,
+      elements: [
+        ...current.elements.map((el) => (el.id === host.id ? hostNext : el)),
+        ...parts,
+      ],
+      appState: {
+        ...current.appState,
+        selectedElementIds: Object.fromEntries(
+          expanded.filter((el) => el.id && !el.isDeleted).map((el) => [el.id, true]),
+        ),
+      },
+    },
+    split: true,
+    parts,
+  };
+}
+
+export function breakdownUnsysCanvasSelection(
+  scene: UnsysCanvasScene | null | undefined,
+  selectedElements: readonly UnsysCanvasElement[] | null | undefined,
+): { scene: UnsysCanvasScene; split: boolean; parts: UnsysCanvasElement[] } {
+  const current = serializeUnsysCanvasScene(scene);
+  const expanded = expandUnsysCanvasCommandSelection(current, selectedElements);
+  const target = unsysCanvasSplitTextTarget(current, expanded);
+  if (!target) return { scene: current, split: false, parts: [] };
+  const source = String(target.originalText || target.text || "");
+  const chunks = unsysCanvasSplitTextChunks(source);
+  if (chunks.length < 2) return { scene: current, split: false, parts: [] };
+  return fanUnsysCanvasLabeledNodes(current, selectedElements, chunks, "ileBreakdown");
+}
+
+export type UnsysCanvasCommandAsk = {
+  kind: UnsysCanvasAskKind;
+  prompt: string;
+};
+
+export type UnsysCanvasCommandRun = {
+  scene: UnsysCanvasScene;
+  changed: boolean;
+  parts: UnsysCanvasElement[];
+  selected: UnsysCanvasElement[];
+  prompt: string;
+  ask: UnsysCanvasCommandAsk | null;
+  notice: string | null;
+};
+
+function unsysCanvasCommandPrompt(action: UnsysCanvasCommandId): string {
+  if (action === "simplify") return "Simplify";
+  if (action === "refactor") return "Refactor";
+  if (action === "draw") return "Do/run";
+  if (action === "breakdown") return "Subdivide";
+  if (action === "concepts") return "Concepts";
+  return action;
+}
+
+export function unsysCanvasPlacedHarnessNext(
+  scene: UnsysCanvasScene | null | undefined,
+): { ids: string[]; texts: string[] } {
+  const ids: string[] = [];
+  const texts: string[] = [];
+  const seenIds = new Set<string>();
+  const seenTexts = new Set<string>();
+  for (const el of serializeUnsysCanvasScene(scene).elements) {
+    if (el.isDeleted || !el.customData?.ileHarnessNext) continue;
+    const hiddenId = String(el.customData.ileHarnessNextId || "").trim();
+    if (hiddenId && !seenIds.has(hiddenId)) {
+      seenIds.add(hiddenId);
+      ids.push(hiddenId);
+    }
+    if (el.customData[BOARD_INSTRUCTION_NOTE_KEY] !== "text") continue;
+    const text = String(el.originalText || el.text || "").replace(/\s+/g, " ").trim();
+    if (!text || seenTexts.has(text)) continue;
+    seenTexts.add(text);
+    texts.push(text);
+  }
+  return { ids, texts };
+}
+
+export function appendUnsysCanvasFocusNote(
+  scene: UnsysCanvasScene | null | undefined,
+  text: string | null | undefined,
+  kind: "focus" | "next" = "focus",
+  hiddenStateId?: string | null,
+): { scene: UnsysCanvasScene; appended: UnsysCanvasElement[] } {
+  const current = serializeUnsysCanvasScene(scene);
+  const clean = String(text || "").replace(/\s+/g, " ").trim();
+  if (!clean) return { scene: current, appended: [] };
+  const nextId = String(hiddenStateId || "").trim();
+  const note = unsysCanvasXaiNoteElements({
+    text: clean,
+    x: 0,
+    y: 0,
+    label: unsysCanvasNoteLabel(kind),
+    customData: {
+      author: "harness",
+      ileHarnessFocus: kind === "focus",
+      ileHarnessNext: kind === "next",
+      ...(kind === "next" && nextId ? { ileHarnessNextId: nextId } : {}),
+    },
+  });
+  const created = note.elements;
+  if (!created.length) return { scene: current, appended: [] };
+  const box = {
+    width: note.width || UNSYS_CANVAS_TEXT_BOX_WIDTH,
+    height: note.height || 80,
+  };
+  const origin = unsysCanvasEmptyNearbyOriginWithReserved({
+    elements: current.elements,
+    near: current.elements.filter((el) => !el.isDeleted),
+    box,
+  });
+  const shifted = created.map((el) => ({ ...el, x: el.x + origin.x, y: el.y + origin.y }));
+  const settled = settleUnsysCanvasIncoming(
+    shifted,
+    current.elements.filter((el) => !el.isDeleted),
+  );
+  return {
+    scene: withUnsysCanvasAutoLayout({
+      elements: [...current.elements, ...settled],
+      appState: current.appState,
+      files: current.files,
+    }),
+    appended: settled,
+  };
+}
+
+export function removeUnsysCanvasSelection(
+  scene: UnsysCanvasScene | null | undefined,
+  selectedElements: readonly UnsysCanvasElement[] | null | undefined,
+): { scene: UnsysCanvasScene; removed: UnsysCanvasElement[] } {
+  const current = serializeUnsysCanvasScene(scene);
+  const liveSelected = unsysCanvasSelectedLive(current, selectedElements);
+  if (!liveSelected.length) return { scene: current, removed: [] };
+  const remove = new Set(liveSelected.map((el) => el.id));
+  for (const el of current.elements) {
+    if (typeof el.containerId === "string" && el.containerId && remove.has(el.containerId)) {
+      remove.add(el.id);
+    }
+  }
+  return {
+    scene: {
+      ...current,
+      elements: current.elements.filter((el) => !remove.has(el.id)),
+      appState: {
+        ...current.appState,
+        selectedElementIds: {},
+      },
+    },
+    removed: current.elements.filter((el) => remove.has(el.id)),
+  };
+}
+
+export function replaceUnsysCanvasSelection(
+  scene: UnsysCanvasScene | null | undefined,
+  selectedElements: readonly UnsysCanvasElement[] | null | undefined,
+  payload: {
+    text?: string | null;
+    elements?: UnsysCanvasSkeleton[] | null;
+    turnId?: string | null;
+    label?: string | null;
+  },
+): UnsysCanvasScene {
+  const current = serializeUnsysCanvasScene(scene);
+  const liveSelected = unsysCanvasSelectedLive(current, selectedElements);
+  const originElements = liveSelected.length
+    ? liveSelected
+    : (selectedElements ?? []).filter((el) => el && !el.isDeleted);
+  const text = stripLearnerFacingWrappers(String(payload.text || "").trim());
+  const extra = normalizeExtraSkeletons(payload.elements);
+  if (!text && extra.length === 0) return current;
+  if (!originElements.length && !liveSelected.length) return current;
+  const bounds = unsysCanvasContentBounds(originElements);
+  return placeTurn(
+    current,
+    { text, elements: extra, turnId: payload.turnId, label: payload.label },
+    {
+      origin: {
+        x: bounds?.minX ?? TEXT_ORIGIN_X,
+        y: bounds?.minY ?? TEXT_ORIGIN_Y,
+      },
+      replaceIds: originElements.map((el) => el.id),
+    },
+  );
+}
+
+/**
+ * Local result of a sidebar/dock command click.
+ * Subdivide, Focus, and Next mutate now. Simplify and Refactor drop the
+ * original marks immediately, then ask XAI. Do/run and Concepts keep the
+ * original and ask. A click that cannot run returns a short board notice instead of going silent.
+ */
+export function runUnsysCanvasCommand(input: {
+  action: UnsysCanvasCommandId;
+  scene: UnsysCanvasScene | null | undefined;
+  selectedElements: readonly UnsysCanvasElement[] | null | undefined;
+  focusText?: string | null;
+  nextText?: string | null;
+  nextSameAsHere?: boolean;
+  nextHiddenStateId?: string | null;
+}): UnsysCanvasCommandRun {
+  const current = serializeUnsysCanvasScene(input.scene);
+  const selected = expandUnsysCanvasCommandSelection(current, input.selectedElements);
+  const prompt = unsysCanvasCommandPrompt(input.action);
+  const idle = (notice: string | null, ask: UnsysCanvasCommandAsk | null = null): UnsysCanvasCommandRun => ({
+    scene: current,
+    changed: false,
+    parts: [],
+    selected,
+    prompt,
+    ask,
+    notice,
+  });
+  if (!selected.length) {
+    return idle(null);
+  }
+  if (input.action === "breakdown") {
+    const result = breakdownUnsysCanvasSelection(current, selected);
+    if (result.split) {
+      const keep = unsysCanvasSelectedLive(result.scene, selected);
+      return {
+        scene: withUnsysCanvasAutoLayout(result.scene),
+        changed: true,
+        parts: keep,
+        selected,
+        prompt,
+        ask: null,
+        notice: null,
+      };
+    }
+    const target = unsysCanvasSplitTextTarget(current, selected);
+    return idle(
+      target
+        ? "Need at least two words to subdivide."
+        : "Select text, or a labeled shape, to subdivide.",
+    );
+  }
+  if (input.action === "simplify" || input.action === "refactor") {
+    const stripped = removeUnsysCanvasSelection(current, selected);
+    return {
+      scene: withUnsysCanvasAutoLayout(stripped.scene),
+      changed: stripped.removed.length > 0,
+      parts: [],
+      selected,
+      prompt,
+      ask: { kind: input.action as UnsysCanvasAskKind, prompt },
+      notice: null,
+    };
+  }
+  if (input.action === "concepts") {
+    return idle(null, { kind: "concepts", prompt });
+  }
+  if (input.action === "draw") {
+    return idle(null, { kind: "draw", prompt });
+  }
+  return idle(null);
+}
+
+/**
+ * Join the selection into one mark.
+ * Two or more text-bearing marks become one text block, in reading order.
+ * Other selections share one Excalidraw group so they move together.
+ */

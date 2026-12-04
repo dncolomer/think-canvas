@@ -1,0 +1,61 @@
+import { withPublicBase } from "@/lib/public-path";
+
+export const CANVAS_CHAT_PATH = withPublicBase("/api/canvas-chat");
+
+export const UNSYS_CANVAS_API_KEY_STORAGE = "unsys-canvas.apiKey";
+export const UNSYS_CANVAS_BASE_URL_STORAGE = "unsys-canvas.baseUrl";
+export const UNSYS_CANVAS_RAIL_COLLAPSED_STORAGE = "unsys-canvas.railCollapsed";
+
+export type UnsysCanvasLocalSettings = {
+  apiKey: string;
+  baseUrl: string;
+};
+
+export function readUnsysCanvasLocalSettings(): UnsysCanvasLocalSettings {
+  if (typeof window === "undefined") return { apiKey: "", baseUrl: "" };
+  try {
+    return {
+      apiKey: String(window.localStorage.getItem(UNSYS_CANVAS_API_KEY_STORAGE) || "").trim(),
+      baseUrl: String(window.localStorage.getItem(UNSYS_CANVAS_BASE_URL_STORAGE) || "").trim(),
+    };
+  } catch {
+    return { apiKey: "", baseUrl: "" };
+  }
+}
+
+export function writeUnsysCanvasLocalSettings(next: UnsysCanvasLocalSettings): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (next.apiKey) window.localStorage.setItem(UNSYS_CANVAS_API_KEY_STORAGE, next.apiKey);
+    else window.localStorage.removeItem(UNSYS_CANVAS_API_KEY_STORAGE);
+    if (next.baseUrl) window.localStorage.setItem(UNSYS_CANVAS_BASE_URL_STORAGE, next.baseUrl);
+    else window.localStorage.removeItem(UNSYS_CANVAS_BASE_URL_STORAGE);
+  } catch {
+    /* storage blocked */
+  }
+}
+
+export function readUnsysCanvasRailCollapsed(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(UNSYS_CANVAS_RAIL_COLLAPSED_STORAGE) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function writeUnsysCanvasRailCollapsed(collapsed: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(UNSYS_CANVAS_RAIL_COLLAPSED_STORAGE, collapsed ? "1" : "0");
+  } catch {
+    /* storage blocked */
+  }
+}
+
+export function unsysCanvasChatHeaders(settings: UnsysCanvasLocalSettings): Record<string, string> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (settings.apiKey) headers["x-ai-api-key"] = settings.apiKey;
+  if (settings.baseUrl) headers["x-ai-base-url"] = settings.baseUrl;
+  return headers;
+}
