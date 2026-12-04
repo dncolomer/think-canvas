@@ -35,9 +35,6 @@ import {
 import { openCanvasScene, sanitizeSceneData } from "@/components/excalidraw-canvas/sanitize-scene";
 import {
   acknowledgeUnsysCanvasXaiNotes,
-  UNSYS_CANVAS_PROMPT_BAR_FALLBACK_WIDTH,
-  UNSYS_CANVAS_PROMPT_BAR_TOOLBAR_SELECTOR,
-  unsysCanvasPromptBarWidth,
   unsysCanvasPromptMode,
   unsysCanvasSlashBarOpen,
   unsysCanvasSlashKeyOpensBar,
@@ -253,8 +250,6 @@ export function ExcalidrawCanvas({
   const branchQuestions = questionsFromBranch(sessionBranchRef.current);
   const markQuestionsForBar =
     branchQuestions.length > 0 ? branchQuestions : markQuestions;
-  const [promptBarWidth, setPromptBarWidth] = useState(UNSYS_CANVAS_PROMPT_BAR_FALLBACK_WIDTH);
-  const [promptHost, setPromptHost] = useState({ width: 0, height: 0 });
   const onAskRef = useRef(onAsk);
   const askInFlightRef = useRef(0);
   const applyingRemoteRef = useRef(false);
@@ -459,23 +454,6 @@ export function ExcalidrawCanvas({
     }
   }, [scheduleCenterOnOpen]);
 
-  const syncPromptBarPlacement = useCallback(() => {
-    const host = canvasHostRef.current;
-    if (!host) return;
-    const toolbar = host.querySelector(UNSYS_CANVAS_PROMPT_BAR_TOOLBAR_SELECTOR);
-    const hostRect = host.getBoundingClientRect();
-    const toolbarRect = toolbar?.getBoundingClientRect();
-    const width = unsysCanvasPromptBarWidth(
-      toolbarRect ? { width: toolbarRect.width } : null,
-    );
-    const hostWidth = Math.round(hostRect.width);
-    const hostHeight = Math.round(hostRect.height);
-    setPromptBarWidth((prev) => (prev === width ? prev : width));
-    setPromptHost((prev) =>
-      prev.width === hostWidth && prev.height === hostHeight ? prev : { width: hostWidth, height: hostHeight },
-    );
-  }, []);
-
   const setExcalidrawAPI = useCallback((api: LiveExcalidrawAPI | null) => {
     excalidrawAPIRef.current = api;
     if (!api) {
@@ -484,10 +462,7 @@ export function ExcalidrawCanvas({
     }
     setCanvasApiReady(true);
     flushPendingApply();
-    requestAnimationFrame(() => {
-      syncPromptBarPlacement();
-    });
-  }, [flushPendingApply, syncPromptBarPlacement]);
+  }, [flushPendingApply]);
 
   const sourceSceneRef = useRef(initialSceneData);
   sourceSceneRef.current = initialSceneData;
@@ -980,28 +955,6 @@ export function ExcalidrawCanvas({
   }, []);
 
   useEffect(() => {
-    if (!isLoaded) return;
-    const host = canvasHostRef.current;
-    if (!host || typeof ResizeObserver === "undefined") {
-      syncPromptBarPlacement();
-      return;
-    }
-    const observer = new ResizeObserver(() => {
-      syncPromptBarPlacement();
-    });
-    observer.observe(host);
-    const toolbar = host.querySelector(UNSYS_CANVAS_PROMPT_BAR_TOOLBAR_SELECTOR);
-    if (toolbar) observer.observe(toolbar);
-    const raf = requestAnimationFrame(() => {
-      syncPromptBarPlacement();
-    });
-    return () => {
-      cancelAnimationFrame(raf);
-      observer.disconnect();
-    };
-  }, [isLoaded, syncPromptBarPlacement]);
-
-  useEffect(() => {
     const host = canvasHostRef.current;
     const refreshSurface = () => {
       const api = excalidrawAPIRef.current;
@@ -1011,7 +964,6 @@ export function ExcalidrawCanvas({
       if (!centeredOnOpenRef.current) {
         scheduleCenterOnOpen();
       }
-      syncPromptBarPlacement();
       if (api) {
         const appState = api.getAppState() ?? {};
         syncCanvasSelection(appState);
@@ -1055,7 +1007,7 @@ export function ExcalidrawCanvas({
       unbind();
       unbindZoom();
     };
-  }, [isLoaded, scheduleCenterOnOpen, syncCanvasSelection, syncLatexOverlay, syncPromptBarPlacement, syncThinkingOverlay]);
+  }, [isLoaded, scheduleCenterOnOpen, syncCanvasSelection, syncLatexOverlay, syncThinkingOverlay]);
 
   if (
     !excalidrawAPIRef.current &&
@@ -1124,37 +1076,30 @@ export function ExcalidrawCanvas({
           onChipPointerMove={handleThinkingChipPointerMove}
           onChipPointerUp={handleThinkingChipPointerUp}
         />
-        {(
-          <CanvasPromptBar
-            askInFlight={askInFlight}
-            canvasSelectionActive={canvasSelectionActive}
-            promptBarWidth={promptBarWidth}
-            hostWidth={promptHost.width}
-            hostHeight={promptHost.height}
-            submitCommand={submitCommand}
-            slashBarOpen={slashBarOpen}
-            commandText={commandText}
-            setCommandText={setCommandText}
-            handleQuickAction={handleQuickAction}
-            commandInputRef={commandInputRef}
-            dictateTranscript={dictateTranscript}
-            dictateListening={dictateListening}
-            getLiveTranscript={getLiveTranscript}
-            viewModeEnabled={viewModeEnabled}
-            writeDictatedText={writeDictatedText}
-            pointerActive={laserToolActive}
-            onTogglePointer={toggleLaserTool}
-            onDictateActive={onDictateActive}
-            selectedCanvasElements={selectedCanvasElements}
-            markMode={markMode}
-            markQuestions={markQuestionsForBar}
-            markListKey={markListKey}
-            selectedMarkTexts={selectedCanvasElements()
-              .map((element) => element.text || "")
-              .filter((text) => text.trim())}
-            markSpeech={dictateTranscript || ""}
-          />
-        )}
+        <CanvasPromptBar
+          askInFlight={askInFlight}
+          canvasSelectionActive={canvasSelectionActive}
+          submitCommand={submitCommand}
+          slashBarOpen={slashBarOpen}
+          commandText={commandText}
+          setCommandText={setCommandText}
+          handleQuickAction={handleQuickAction}
+          dictateTranscript={dictateTranscript}
+          dictateListening={dictateListening}
+          getLiveTranscript={getLiveTranscript}
+          viewModeEnabled={viewModeEnabled}
+          writeDictatedText={writeDictatedText}
+          pointerActive={laserToolActive}
+          onTogglePointer={toggleLaserTool}
+          onDictateActive={onDictateActive}
+          markMode={markMode}
+          markQuestions={markQuestionsForBar}
+          markListKey={markListKey}
+          selectedMarkTexts={selectedCanvasElements()
+            .map((element) => element.text || "")
+            .filter((text) => text.trim())}
+          markSpeech={dictateTranscript || ""}
+        />
       </div>
     </div>
   );

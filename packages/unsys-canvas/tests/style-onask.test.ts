@@ -31,6 +31,18 @@ describe("style application", () => {
   });
 });
 
+describe("command chrome", () => {
+  it("does not render a floating dockable command plate on the board", () => {
+    const surface = readRepo("components/ExcalidrawCanvas.tsx");
+    const bar = readRepo("components/excalidraw-canvas/canvas-prompt-bar.tsx");
+    expect(surface + bar).not.toMatch(/command-dock/);
+    expect(bar).toContain("return null");
+    expect(readRepo("components/session-view/session-guide-panel.tsx")).toContain(
+      "data-unsys-canvas-command=",
+    );
+  });
+});
+
 describe("onAsk is required", () => {
   it("throws when the host omits onAsk", () => {
     expect(() => assertOnAsk(undefined)).toThrow(/onAsk/);

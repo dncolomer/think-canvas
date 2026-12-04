@@ -69,5 +69,6 @@ describe("ported aesthetic stills", () => {
     expect(plates).toContain("min-h-9");
     expect(plates).toContain("flex-row");
     expect(plates).not.toContain("AutoLayoutToggle");
+    expect(app).not.toMatch(/command-dock/);
   });
 });
