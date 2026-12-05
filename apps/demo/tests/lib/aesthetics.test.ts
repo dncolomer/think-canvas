@@ -44,12 +44,12 @@ describe("ported aesthetic stills", () => {
     expect(app).toContain("getLiveTranscript={speech.getLiveTranscript}");
     expect(app).toContain("data-unsys-canvas-rail-toggle");
     expect(app).toContain("data-unsys-canvas-rail-collapsed");
-    expect(app).toContain("data-unsys-canvas-boards-link");
+    expect(app).toContain("UnsysCanvasBoardsMenu");
     expect(app).toContain("UnsysCanvasSaveBoard");
     const settingsAt = app.indexOf("<UnsysCanvasSettings");
     const actionsAt = app.indexOf("data-unsys-canvas-rail-actions");
     const toggleAt = app.indexOf("data-unsys-canvas-rail-toggle");
-    const boardsAt = app.indexOf("data-unsys-canvas-boards-link");
+    const boardsAt = app.indexOf("<UnsysCanvasBoardsMenu");
     const saveAt = app.indexOf("<UnsysCanvasSaveBoard");
     expect(settingsAt).toBeGreaterThan(-1);
     expect(actionsAt).toBeGreaterThan(settingsAt);

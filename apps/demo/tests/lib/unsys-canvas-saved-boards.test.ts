@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import { UNSYS_CANVAS_BOARDS } from "@/lib/unsys-canvas-boards";
 import {
   defaultUnsysCanvasBoardTitle,
+  deleteSavedUnsysCanvasBoard,
   firstUnsysCanvasBoardText,
+  hrefAfterDeletingOpenBoard,
   mergeUnsysCanvasBoards,
   parseSavedUnsysCanvasBoards,
+  removeSavedUnsysCanvasBoard,
   saveUnsysCanvasBoard,
   unsysCanvasBoardAddedStamp,
   upsertSavedUnsysCanvasBoard,
@@ -129,6 +132,7 @@ describe("unsys-canvas saved boards", () => {
   it("wires Save board on the canvas and reads saved boards in the directory", () => {
     const app = readRepo("components/unsys-canvas-app.tsx");
     expect(app).toContain("UnsysCanvasSaveBoard");
+    expect(app).toContain("UnsysCanvasBoardsMenu");
     expect(app).toContain("flushHash");
     expect(app).toContain("encodeUnsysCanvasHash");
     expect(app).toContain("replaceUnsysCanvasLocationHash");
@@ -141,5 +145,88 @@ describe("unsys-canvas saved boards", () => {
     const directory = readRepo("components/unsys-canvas-directory.tsx");
     expect(directory).toContain("listUnsysCanvasDirectoryBoards");
     expect(directory).toContain("data-unsys-canvas-board-origin");
+    expect(directory).toContain("data-unsys-canvas-delete-board");
+    expect(directory).toContain("confirmDeleteUnsysCanvasBoard");
+    const menu = readRepo("components/unsys-canvas-boards-menu.tsx");
+    expect(menu).toContain("data-unsys-canvas-boards-menu");
+    expect(menu).toContain("data-unsys-canvas-delete-board");
+    expect(menu).toContain("confirmDeleteUnsysCanvasBoard");
+    expect(menu).toContain("hrefAfterDeletingOpenBoard");
+    expect(menu).toContain("data-unsys-canvas-boards-link");
+  });
+
+  it("deletes a saved board from storage and leaves catalog boards alone", () => {
+    const first = upsertSavedUnsysCanvasBoard([], {
+      title: "Alpha",
+      hash: `${UNSYS_CANVAS_HASH_PREFIX}abc`,
+      id: "local-1",
+    });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    const second = upsertSavedUnsysCanvasBoard(first.boards, {
+      title: "Beta",
+      hash: `${UNSYS_CANVAS_HASH_PREFIX}def`,
+      id: "local-2",
+    });
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+    const removed = removeSavedUnsysCanvasBoard(second.boards, "local-2");
+    expect(removed.ok).toBe(true);
+    if (!removed.ok) return;
+    expect(removed.deleted.id).toBe("local-2");
+    expect(removed.boards.map((board) => board.id)).toEqual(["local-1"]);
+    expect(removeSavedUnsysCanvasBoard(removed.boards, "catalog-1").ok).toBe(false);
+
+    const storage = memoryStorage();
+    const saved = saveUnsysCanvasBoard(
+      { title: "Keep", hash: `${UNSYS_CANVAS_HASH_PREFIX}aaa`, now: new Date(2026, 11, 3, 8, 0) },
+      storage,
+    );
+    expect(saved.ok).toBe(true);
+    if (!saved.ok) return;
+    const extra = saveUnsysCanvasBoard(
+      { title: "Drop", hash: `${UNSYS_CANVAS_HASH_PREFIX}bbb`, now: new Date(2026, 11, 3, 9, 0) },
+      storage,
+    );
+    expect(extra.ok).toBe(true);
+    if (!extra.ok) return;
+    const deleted = deleteSavedUnsysCanvasBoard(extra.board.id, storage);
+    expect(deleted.ok).toBe(true);
+    if (!deleted.ok) return;
+    expect(deleted.boards.map((board) => board.id)).toEqual([saved.board.id]);
+    expect(parseSavedUnsysCanvasBoards(storage.getItem("unsys-canvas.savedBoards"))).toHaveLength(1);
+  });
+
+  it("falls back to another saved board or a blank canvas when the open board is deleted", () => {
+    const remaining = [
+      {
+        id: "local-keep",
+        title: "Keep",
+        added: "2026-12-03",
+        hash: `${UNSYS_CANVAS_HASH_PREFIX}keep`,
+        origin: "local" as const,
+      },
+    ];
+    expect(
+      hrefAfterDeletingOpenBoard({
+        deletedHash: `${UNSYS_CANVAS_HASH_PREFIX}gone`,
+        remaining,
+        currentHash: `#${UNSYS_CANVAS_HASH_PREFIX}other`,
+      }),
+    ).toBeNull();
+    expect(
+      hrefAfterDeletingOpenBoard({
+        deletedHash: `${UNSYS_CANVAS_HASH_PREFIX}gone`,
+        remaining,
+        currentHash: `#${UNSYS_CANVAS_HASH_PREFIX}gone`,
+      }),
+    ).toBe(`/board/#${UNSYS_CANVAS_HASH_PREFIX}keep`);
+    expect(
+      hrefAfterDeletingOpenBoard({
+        deletedHash: `${UNSYS_CANVAS_HASH_PREFIX}gone`,
+        remaining: [],
+        currentHash: `${UNSYS_CANVAS_HASH_PREFIX}gone`,
+      }),
+    ).toBe("/board/");
   });
 });

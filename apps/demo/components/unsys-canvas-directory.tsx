@@ -8,7 +8,12 @@ import {
   unsysCanvasBoardHash,
   type UnsysCanvasBoard,
 } from "@/lib/unsys-canvas-boards";
-import { listUnsysCanvasDirectoryBoards } from "@/lib/unsys-canvas-saved-boards";
+import {
+  confirmDeleteUnsysCanvasBoard,
+  deleteSavedUnsysCanvasBoard,
+  hrefAfterDeletingOpenBoard,
+  listUnsysCanvasDirectoryBoards,
+} from "@/lib/unsys-canvas-saved-boards";
 import { UNSYS_CANVAS_HASH_PREFIX } from "unsys-canvas/core";
 
 export function UnsysCanvasDirectory() {
@@ -23,6 +28,20 @@ export function UnsysCanvasDirectory() {
   useEffect(() => {
     setBoards(listUnsysCanvasDirectoryBoards(UNSYS_CANVAS_BOARDS));
   }, []);
+
+  const deleteBoard = (board: UnsysCanvasBoard) => {
+    if (board.origin !== "local") return;
+    if (!confirmDeleteUnsysCanvasBoard(board.title)) return;
+    const result = deleteSavedUnsysCanvasBoard(board.id);
+    if (!result.ok) return;
+    setBoards(listUnsysCanvasDirectoryBoards(UNSYS_CANVAS_BOARDS));
+    const href = hrefAfterDeletingOpenBoard({
+      deletedHash: result.deleted.hash,
+      remaining: result.boards,
+      currentHash: typeof window === "undefined" ? "" : window.location.hash,
+    });
+    if (href) window.location.assign(href);
+  };
 
   return (
     <main
@@ -51,12 +70,12 @@ export function UnsysCanvasDirectory() {
         </header>
         <ul className="flex flex-col gap-3">
           {boards.map((board) => (
-            <li key={board.id}>
+            <li key={board.id} className="flex items-stretch gap-0 border border-white/25 bg-neutral-950">
               <a
                 href={unsysCanvasBoardHref(board.hash)}
                 data-unsys-canvas-board-link={board.id}
                 data-unsys-canvas-board-origin={board.origin ?? "catalog"}
-                className="flex flex-col gap-2 border border-white/25 bg-neutral-950 px-4 py-4 hover:border-white hover:bg-neutral-900"
+                className="flex min-w-0 flex-1 flex-col gap-2 px-4 py-4 hover:border-white hover:bg-neutral-900"
               >
                 <span className="flex items-baseline justify-between gap-4">
                   <span className="font-mono text-[15px] font-semibold uppercase tracking-[0.12em]">
@@ -73,6 +92,17 @@ export function UnsysCanvasDirectory() {
                   {board.origin === "local" ? "Open saved board" : "Open board"}
                 </span>
               </a>
+              {board.origin === "local" ? (
+                <button
+                  type="button"
+                  data-unsys-canvas-delete-board={board.id}
+                  aria-label={`Delete ${board.title}`}
+                  onClick={() => deleteBoard(board)}
+                  className="shrink-0 border-l border-white/25 px-3 font-mono text-[11px] uppercase tracking-[0.14em] text-white/70 hover:bg-neutral-900 hover:text-white"
+                >
+                  Delete
+                </button>
+              ) : null}
             </li>
           ))}
         </ul>

@@ -16,6 +16,7 @@ import {
   type UnsysCanvasElement,
   type UnsysCanvasScene,
 } from "unsys-canvas";
+import { UnsysCanvasBoardsMenu } from "@/components/unsys-canvas-boards-menu";
 import { UnsysCanvasSaveBoard } from "@/components/unsys-canvas-save-board";
 import { UnsysCanvasSettings } from "@/components/unsys-canvas-settings";
 import {
@@ -24,7 +25,6 @@ import {
   writeUnsysCanvasRailCollapsed,
 } from "@/lib/ai/local-settings";
 import { requestCanvasChat } from "@/lib/canvas-chat-client";
-import { unsysCanvasDirectoryHref } from "@/lib/unsys-canvas-boards";
 import { useUnsysCanvasSpeech } from "@/lib/unsys-canvas-speech";
 import { SYSTEM_AESTHETIC_IMAGES } from "@/lib/aesthetics";
 import { withPublicBase } from "@/lib/public-path";
@@ -196,23 +196,7 @@ export function UnsysCanvasApp() {
           />
           {railCollapsed ? null : <span>Minimize</span>}
         </button>
-        <a
-          href={unsysCanvasDirectoryHref()}
-          data-unsys-canvas-boards-link
-          aria-label="Boards directory"
-          title="Boards"
-          className={
-            railCollapsed
-              ? UNSYS_CANVAS_COMMAND_STRIPE_CLASS
-              : "flex w-full shrink-0 items-center gap-2 border-b border-white/20 px-3 py-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white/80 hover:text-white"
-          }
-        >
-          <CommandMark
-            id="boards"
-            className={railCollapsed ? UNSYS_CANVAS_COMMAND_STRIPE_MARK_CLASS : "h-3.5 w-3.5 shrink-0"}
-          />
-          {railCollapsed ? null : <span>Boards</span>}
-        </a>
+        <UnsysCanvasBoardsMenu railCollapsed={railCollapsed} />
         <UnsysCanvasSaveBoard
           scene={scene}
           railCollapsed={railCollapsed}
