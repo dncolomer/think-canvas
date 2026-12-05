@@ -39,11 +39,11 @@ export const UNSYS_CANVAS_COMMANDS = [
     id: "simplify",
     label: "Simplify",
     tooltip:
-      "Replace the selected marks with a shorter, plainer rewrite. If the selection is a term, make the meaning plain.",
+      "Keep the original marks and place a shorter, plainer rewrite next to them. If the selection is a term, make the meaning plain.",
     shortcut: "s",
     needsSelection: true,
     boardOnly: false,
-    replacesSelection: true,
+    replacesSelection: false,
   },
   {
     id: "breakdown",
@@ -93,6 +93,7 @@ export type UnsysCanvasHostCommand = {
   shortcut?: string;
   slash?: string;
   needsSelection?: boolean;
+  /** Ignored. Only Refactor may replace the selection. */
   replacesSelection?: boolean;
   run?: (ctx: {
     selectedElements: UnsysCanvasElement[];
@@ -148,7 +149,7 @@ export function unsysCanvasCommandsFor(
       shortcut: extra.shortcut ?? "",
       needsSelection: extra.needsSelection ?? false,
       boardOnly: false,
-      replacesSelection: extra.replacesSelection ?? false,
+      replacesSelection: false,
       slash: extra.slash,
       run: extra.run,
     });
@@ -212,9 +213,9 @@ export function unsysCanvasCommandNeedsSelection(id: string | null | undefined):
   return command ? command.needsSelection : Boolean(String(id || "").trim());
 }
 
-/** True when the command drops the original marks before the model reply lands. */
+/** True when the command drops the original marks before the model reply lands. Only Refactor. */
 export function unsysCanvasCommandReplacesSelection(id: string | null | undefined): boolean {
-  return Boolean(UNSYS_CANVAS_COMMANDS.find((row) => row.id === id)?.replacesSelection);
+  return String(id || "").trim() === "refactor";
 }
 
 function unsysCanvasCommandMatchNames(
@@ -411,13 +412,21 @@ function unsysCanvasBindFanArrow(
   ];
 }
 
+type UnsysCanvasFanMark = "ileBreakdown" | "ileConcepts" | "ileSimplify";
+
+function unsysCanvasFanNoteKind(mark: UnsysCanvasFanMark): string {
+  if (mark === "ileConcepts") return "concepts";
+  if (mark === "ileSimplify") return "simplify";
+  return "breakdown";
+}
+
 function unsysCanvasFanStem(
   host: UnsysCanvasElement,
   hostRect: { minX: number; minY: number; maxX: number; maxY: number },
   end: UnsysCanvasElement,
   toX: number,
   toY: number,
-  mark: "ileBreakdown" | "ileConcepts",
+  mark: UnsysCanvasFanMark,
   hostBounds: Array<{ id: string; type: "arrow" }>,
 ): UnsysCanvasElement | null {
   const startX = hostRect.maxX;
@@ -452,7 +461,7 @@ function unsysCanvasFanConnectors(
   hostRect: { minX: number; minY: number; maxX: number; maxY: number },
   settledNodes: UnsysCanvasElement[],
   nodeHosts: UnsysCanvasElement[],
-  mark: "ileBreakdown" | "ileConcepts",
+  mark: UnsysCanvasFanMark,
 ): { connectors: UnsysCanvasElement[]; hostBounds: unknown[] } {
   const hostBounds = Array.isArray(host.boundElements) ? [...host.boundElements] : [];
   const connectors: UnsysCanvasElement[] = [];
@@ -516,7 +525,7 @@ export function fanUnsysCanvasLabeledNodes(
   scene: UnsysCanvasScene | null | undefined,
   selectedElements: readonly UnsysCanvasElement[] | null | undefined,
   chunks: readonly string[],
-  mark: "ileBreakdown" | "ileConcepts",
+  mark: UnsysCanvasFanMark,
 ): { scene: UnsysCanvasScene; split: boolean; parts: UnsysCanvasElement[] } {
   const current = serializeUnsysCanvasScene(scene);
   const labels = chunks.map((chunk) => String(chunk || "").replace(/\s+/g, " ").trim()).filter(Boolean);
@@ -544,7 +553,7 @@ export function fanUnsysCanvasLabeledNodes(
       x: hostRect.maxX + gapX,
       y: cursorY,
       width: innerWidth,
-      label: unsysCanvasNoteLabel(mark === "ileConcepts" ? "concepts" : "breakdown"),
+      label: unsysCanvasNoteLabel(unsysCanvasFanNoteKind(mark)),
       customData: { [mark]: true },
     });
     created.push(...note.elements);
@@ -768,9 +777,9 @@ export function replaceUnsysCanvasSelection(
 
 /**
  * Local result of a sidebar/dock command click.
- * Subdivide, Focus, and Next mutate now. Simplify and Refactor drop the
- * original marks immediately, then ask XAI. Do/run and Concepts keep the
- * original and ask. A click that cannot run returns a short board notice instead of going silent.
+ * Subdivide, Focus, and Next mutate now. Refactor drops the original marks
+ * immediately, then asks XAI. Simplify, Do/run, and Concepts keep the original
+ * and ask. A click that cannot run returns a short board notice instead of going silent.
  */
 export function runUnsysCanvasCommand(input: {
   action: UnsysCanvasCommandId;
@@ -817,7 +826,7 @@ export function runUnsysCanvasCommand(input: {
         : "Select text, or a labeled shape, to subdivide.",
     );
   }
-  if (input.action === "simplify" || input.action === "refactor") {
+  if (input.action === "refactor") {
     const stripped = removeUnsysCanvasSelection(current, selected);
     return {
       scene: withUnsysCanvasAutoLayout(stripped.scene),
@@ -825,9 +834,12 @@ export function runUnsysCanvasCommand(input: {
       parts: [],
       selected,
       prompt,
-      ask: { kind: input.action as UnsysCanvasAskKind, prompt },
+      ask: { kind: "refactor", prompt },
       notice: null,
     };
+  }
+  if (input.action === "simplify") {
+    return idle(null, { kind: "simplify", prompt });
   }
   if (input.action === "concepts") {
     return idle(null, { kind: "concepts", prompt });

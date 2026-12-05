@@ -31,8 +31,11 @@ describe("unsys-canvas board directory", () => {
     expect(readRepo("app/page.tsx")).toContain("UnsysCanvasDirectory");
     expect(readRepo("app/board/page.tsx")).toContain("UnsysCanvasApp");
     const app = readRepo("components/unsys-canvas-app.tsx");
-    expect(app).toContain("data-unsys-canvas-boards-link");
-    expect(app).toContain("unsysCanvasDirectoryHref");
+    expect(app).toContain("UnsysCanvasBoardsMenu");
+    const menu = readRepo("components/unsys-canvas-boards-menu.tsx");
+    expect(menu).toContain("data-unsys-canvas-boards-link");
+    expect(menu).toContain("unsysCanvasDirectoryHref");
+    expect(menu).toContain("data-unsys-canvas-delete-board");
     const directory = readRepo("components/unsys-canvas-directory.tsx");
     expect(directory).toContain("data-unsys-canvas-directory");
     expect(directory).toContain("unsysCanvasBoardHref");

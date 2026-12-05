@@ -3,7 +3,9 @@
  * this store is only the durable copies the directory list can show.
  */
 import {
+  unsysCanvasBlankBoardHref,
   unsysCanvasBoardHash,
+  unsysCanvasBoardHref,
   type UnsysCanvasBoard,
 } from "@/lib/unsys-canvas-boards";
 import { UNSYS_CANVAS_HASH_PREFIX } from "unsys-canvas/core";
@@ -151,6 +153,62 @@ export function saveUnsysCanvasBoard(
   } catch {
     return { ok: false, reason: "quota" };
   }
+}
+
+export type DeleteUnsysCanvasBoardReason = "missing" | "unavailable" | "quota";
+
+export type DeleteUnsysCanvasBoardResult =
+  | { ok: true; deleted: UnsysCanvasBoard; boards: UnsysCanvasBoard[] }
+  | { ok: false; reason: DeleteUnsysCanvasBoardReason };
+
+export function removeSavedUnsysCanvasBoard(
+  existing: readonly UnsysCanvasBoard[],
+  id: string,
+): DeleteUnsysCanvasBoardResult {
+  const key = String(id || "").trim();
+  if (!key) return { ok: false, reason: "missing" };
+  const deleted = existing.find((board) => board.id === key);
+  if (!deleted) return { ok: false, reason: "missing" };
+  return {
+    ok: true,
+    deleted,
+    boards: existing.filter((board) => board.id !== key),
+  };
+}
+
+export function deleteSavedUnsysCanvasBoard(
+  id: string,
+  storage: UnsysCanvasBoardStorage | null = windowBoardStorage(),
+): DeleteUnsysCanvasBoardResult {
+  if (!storage) return { ok: false, reason: "unavailable" };
+  const removed = removeSavedUnsysCanvasBoard(readSavedUnsysCanvasBoards(storage), id);
+  if (!removed.ok) return removed;
+  try {
+    storage.setItem(UNSYS_CANVAS_SAVED_BOARDS_STORAGE, JSON.stringify(removed.boards));
+    return removed;
+  } catch {
+    return { ok: false, reason: "quota" };
+  }
+}
+
+/** After deleting the open snapshot, open another saved board or a blank canvas. */
+export function hrefAfterDeletingOpenBoard(input: {
+  deletedHash: string;
+  remaining: readonly UnsysCanvasBoard[];
+  currentHash: string;
+}): string | null {
+  const deleted = unsysCanvasBoardHash(input.deletedHash);
+  const current = unsysCanvasBoardHash(input.currentHash);
+  if (!deleted || current !== deleted) return null;
+  const next = input.remaining.find((board) => unsysCanvasBoardHash(board.hash) !== deleted);
+  if (next) return unsysCanvasBoardHref(next.hash);
+  return unsysCanvasBlankBoardHref();
+}
+
+export function confirmDeleteUnsysCanvasBoard(title: string): boolean {
+  const name = String(title || "").trim() || "this board";
+  if (typeof window === "undefined" || typeof window.confirm !== "function") return false;
+  return window.confirm(`Delete "${name}"?`);
 }
 
 export function listUnsysCanvasDirectoryBoards(
